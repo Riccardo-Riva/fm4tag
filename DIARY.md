@@ -217,3 +217,39 @@ warmup_frac,warmup_epochs,decay_frac}` → `optimizer.*`; `optimizer.backbone_lr
   23:20; 7385110: 2 epochs left). 7385111 ends ~Fri 16:00.
 - normal_C's first epoch: real peak → pairs for its later claims (`task_mem.tsv`, `tasks.tsv` EST).
 - Check the re-queued small_RC P1 runs once pack 7478208 starts.
+
+## 2026-11-27 — paper: scope, first full draft, latent-space plots
+
+**Done.**
+- Paper scope (owner + supervisor): λ scan out (mentioned only, refs IFAE2026/SIF2026), pretraining-strategy comparison
+  + latent-space monitoring in; architecture comparison (small_RC / small_C / normal_C) as a placeholder.
+- `paper/paper_draft_v1.tex`: first full draft (~4.5k words main text), structure of arXiv 2401.13536. Orange =
+  provisional numbers (mixed protocols), red = TODO. Kinds-of-training table with dropout columns. Never compiled
+  (no TeX here); keys, braces, environments checked statically.
+- `paper/refs.bib`: +13 entries from a literature update (SuperJEPA, Elsharkawy pretraining objectives, Hsu FM, MLPF FM,
+  Kakati prompting, Krupa tokenization, Zhao large-scale SSL, Papyan neural collapse, Rusak InfoNCE gap, ParMAT, SParTA,
+  Suehara ParT Higgs factories, Brianti GNN FTAG), each built from the arXiv API record (+ Crossref when a DOI exists).
+  Only open placeholder: `PLACEHOLDER_JetSet2_record`.
+- Per-feature tokens: no jet tagger found that embeds each feature as its own token (searches 2026-11-27; closest is the
+  per-feature binning baseline of a tokenisation study, arXiv 2610.13876).
+- Latent-space plots for the paper: configs in `paper/figure_configs/` (latent_fourway, latent_methods_ce,
+  latent_methods_jc, latent_pretrain), figures in `paper/figures/latent/`, CPU job 7662421 (0 failed).
+  Numbers in `paper/factsheets/latent_space.md`.
+- `scripts/plot_arm_epochs.py`: a run without `run_info.yaml` (cancelled before its first epoch ended) now counts as
+  not completed instead of crashing (needed for the four-way stage with the cancelled t4 runs).
+
+**Numbers.**
+- Four-way, protocol v1, 6 seeds, best val CE: CE 0.6258 ± 0.0050, CE+JC 0.6262 ± 0.0023, CE+dropout 0.6360 ± 0.0174
+  (median 0.6285), CE+JC+dropout 0.74–0.84. GN2 same data 0.6146 ± 0.0006.
+- Global jet embedding at the best epoch: CE+JC erank 132 / U −3.91 vs CE 93 / −2.66; CE erank keeps growing while
+  overfitting (59 → 93 → 113).
+- Fine-tuning: the better the model, the further it leaves the pretrained geometry (track erank ~120 → 80 FT←P1,
+  → 68 FT←P0+drop; FT←P0 stays at 110–118 and is worse than SC).
+
+**Open questions.**
+- Train-jet metrics and alignment need a checkpoint-evaluation script (only val metrics are logged): design proposed,
+  not written.
+- GN2 test rejections on the 18.6M slice (predictions exist) and class-weighted FT numbers: decide "beats GN2" vs
+  "narrows the gap".
+
+**Next.** Owner reviews the draft and the plots; then the checkpoint script (train jets + alignment) after go-on.

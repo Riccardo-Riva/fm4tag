@@ -77,15 +77,16 @@
   url          = {https://atlas.web.cern.ch/Atlas/GROUPS/PHYSICS/PLOTS/FTAG-2025-01/},
 }
 
-% [ftag] GN3 PUB note, reported in a CDS listing as ATL-PHYS-PUB-2026-001 (restricted at the time of the search); cite only once public.
-% verified: -
-% UNVERIFIED: title/number seen only in a web-search summary of a CDS listing; the note was not readable
+% [ftag] GN3 PUB note: the current ATLAS flavour tagger (successor of GN2).
+% verified 2026-11-27: reference [8] of ATL-SOFT-PUB-2026-002 (PDF provided by the owner) gives this title, CERN 2026,
+% CDS record 2953652 and the PUB-note path ATL-PHYS-PUB-2026-001.
 @techreport{ATLASGN3PubNote2026,
   author      = {{ATLAS Collaboration}},
   title       = {{GN3: Multi-task, Multi-modal Transformers for Jet Flavour Tagging in ATLAS}},
   number      = {ATL-PHYS-PUB-2026-001},
   institution = {CERN},
   year        = {2026},
+  url         = {https://cds.cern.ch/record/2953652},
 }
 
 % [ftag] salt framework (JOSS): the training framework used for the GN2 lambda scan.
@@ -1772,4 +1773,194 @@
   title = {{Congresso Nazionale della Societ{\`a} Italiana di Fisica ({SIF} 2026), talk 303}},
   year  = {2026},
   url   = {https://2026.congresso.sif.it/talk/303},
+}
+
+% =====================================================================
+% Added 2026-11-27 for the paper draft (literature update); every entry built from the arXiv API record,
+% journal fields from Crossref where a DOI exists.
+% =====================================================================
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Brianti2023FtagGNN,
+  author        = {Greta Brianti and Roberto Iuppa and Marco Cristoforetti},
+  title         = {{Pipeline for performance evaluation of flavour tagging dedicated Graph Neural Network algorithms}},
+  year          = {2023},
+  eprint        = {2312.06245},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ex}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Krupa2026Tokenization,
+  author        = {Jeffrey Krupa and Samuel Klein and Nilotpal Kakati and Daniel Murnane and Baran Hashemi and Eilam Gross and Lukas Heinrich and Michael Kagan},
+  title         = {{Precision Tokenization for Multi-Modal Data in High Energy Physics}},
+  year          = {2026},
+  eprint        = {2610.13876},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ph}
+}
+
+% [added 2026-11-27] verified via arXiv API + Crossref
+@article{Mokhtar2026MLPFFM,
+  author        = {Farouk Mokhtar and Joosep Pata and Michael Kagan and Javier Duarte},
+  title         = {{Machine-learned particle flow as a foundation model for collider physics}},
+  year          = {2026},
+  eprint        = {2606.14373},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ex},
+  doi           = {10.1103/v5n3-d3tn},
+  journal       = {PRX Intelligence},
+  volume        = {1},
+  pages         = {023012}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Rankin2026SuperJEPA,
+  author        = {Dylan Sheldon Rankin and Ho Fung Tsoi},
+  title         = {{SuperJEPA: Pretraining with a Supervision-Augmented Joint-Embedding Predictive Architecture for High Energy Physics}},
+  year          = {2026},
+  eprint        = {2610.36121},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ex}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Usman2024ParMAT,
+  author        = {Muhammad Usman and M Husnain Shahid and Maheen Ejaz and Ummay Hani and Nayab Fatima and Abdul Rehman Khan and Asifullah Khan and Nasir Majid Mirza},
+  title         = {{Particle Multi-Axis Transformer for Jet Tagging}},
+  year          = {2024},
+  eprint        = {2406.06638},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ph}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Zhao2024LargeScaleSSL,
+  author        = {Zihan Zhao and Farouk Mokhtar and Raghav Kansal and Haoyang Li and Javier Duarte},
+  title         = {{Large-Scale Pretraining and Finetuning for Efficient Jet Classification in Particle Physics}},
+  year          = {2024},
+  eprint        = {2408.09343},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ex}
+}
+
+% [added 2026-11-27] verified via arXiv API + Crossref
+@article{Hsu2026FMCollision,
+  author        = {Ting-Hsiang Hsu and Bai-Hong Zhou and Qibin Liu and Yue Xu and Shu Li and George Wei-Shu Hou and Benjamin Nachman and Shih-Chieh Hsu and Vinicius Mikuni and Yuan-Tang Chou and Yulei Zhang},
+  title         = {{Foundation model for particle collision data analysis}},
+  year          = {2026},
+  eprint        = {2601.17126},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ex},
+  doi           = {10.1038/s42256-026-01322-9},
+  journal       = {Nature Machine Intelligence}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Elsharkawy2026PretrainObjectives,
+  author        = {Ibrahim Elsharkawy and Joschka Birk and Vinicius Mikuni and Wahid Bhimji and Gregor Kasieczka and Benjamin Nachman},
+  title         = {{Pre-Training for Simulation-Based Science: A Study on Jet Foundation Model Training Objectives}},
+  year          = {2026},
+  eprint        = {2606.14870},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ph}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Rusak2024InfoNCEGap,
+  author        = {Evgenia Rusak and Patrik Reizinger and Attila Juhos and Oliver Bringmann and Roland S. Zimmermann and Wieland Brendel},
+  title         = {{InfoNCE: Identifying the Gap Between Theory and Practice}},
+  year          = {2024},
+  eprint        = {2407.00143},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Kakati2026Prompting,
+  author        = {Nilotpal Kakati and Daniel Murnane and Baran Hashemi and Samuel Klein and Jeffrey Krupa and Eilam Gross and Lukas Heinrich and Michael Kagan},
+  title         = {{Prompting Particle Physics: Tokenized Multi-modal Foundation Models for Combinatorially Many Tasks}},
+  year          = {2026},
+  eprint        = {2609.31862},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ph}
+}
+
+% [added 2026-11-27] verified via arXiv API + Crossref
+@article{Papyan2020NeuralCollapse,
+  author        = {Vardan Papyan and X. Y. Han and David L. Donoho},
+  title         = {{Prevalence of Neural Collapse during the terminal phase of deep learning training}},
+  year          = {2020},
+  eprint        = {2008.08186},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  doi           = {10.1073/pnas.2015509117},
+  journal       = {Proceedings of the National Academy of Sciences},
+  volume        = {117},
+  pages         = {24652-24663}
+}
+
+% [added 2026-11-27] verified via arXiv API + Crossref
+@article{Suehara2026ParTHiggs,
+  author        = {Taikan Suehara and Takahiro Kawahara and Tomohiko Tanabe and Risako Tagami},
+  title         = {{Jet flavor tagging with Particle Transformer for Higgs factories}},
+  year          = {2026},
+  eprint        = {2603.18814},
+  archivePrefix = {arXiv},
+  primaryClass  = {physics.data-an},
+  doi           = {10.1140/epjp/s13360-026-07753-y},
+  journal       = {The European Physical Journal Plus},
+  volume        = {141},
+  pages         = {567}
+}
+
+% [added 2026-11-27] verified via arXiv API
+@misc{Baruah2026SParTA,
+  author        = {Rajneil Baruah and Subhadeep Mondal and Sunando Kumar Patra and Satyajit Roy},
+  title         = {{This is SParTA: A modular, efficient and scalable transformer architecture for jet-tagging}},
+  year          = {2026},
+  eprint        = {2610.27106},
+  archivePrefix = {arXiv},
+  primaryClass  = {hep-ph}
+}
+
+
+% [data] JetSet2: ~11 billion labelled jets, 29 samples / 7 processes, 13 and 13.6 TeV, preprocessed (reweighted, not
+% resampled), with GN2v01 / GN3EPCLV01 / TN25-86M scores. Successor of JetSet; appeared after this work started.
+% verified 2026-11-27: GitLab project atlas/open-data/jetset2-open-data (API: created 2026-07-09), README and CITATION.cff
+% read. CITATION.cff: author "The ATLAS Collaboration", type dataset, DOI and final repository URL "TBD" (CERN Open Data
+% record not yet published). Companion note ATL-SOFT-PUB-2026-002 (CDS 2953659, "GN3 tagger scaling study" per the
+% CITATION.cff) -- CDS page not readable by script, title not verified, not added as a separate entry.
+% Update this entry to the CERN Open Data record and DOI when they exist.
+@misc{ATLASJetSet2,
+  author        = {{ATLAS Collaboration}},
+  title         = {{JetSet2: the ATLAS Flavour-Tagging Open Dataset, Volume 2}},
+  year          = {2026},
+  howpublished  = {\url{https://gitlab.cern.ch/atlas/open-data/jetset2-open-data}},
+  note          = {Companion repository; CERN Open Data record and DOI to be assigned}
+}
+
+% [ftag] ATLAS scaling-law PUB note for flavour-tagging transformers (compute- and data-constrained scaling, double
+% descent, TN25-86M trained on 7.7 billion jets); the companion note of JetSet2.
+% verified 2026-11-27: PDF provided by the owner (title, number, date 5 November 2026); CDS record 2953659 from the
+% JetSet2 README. Distinct from Vigl2026Scaling (arXiv 2610.06784).
+@techreport{ATLASScalingPub2026,
+  author      = {{ATLAS Collaboration}},
+  title       = {{Carpe Datum: Scaling behavior of transformers for heavy hadron flavor identification}},
+  number      = {ATL-SOFT-PUB-2026-002},
+  institution = {CERN},
+  year        = {2026},
+  url         = {https://cds.cern.ch/record/2953659},
+}
+
+% [ftag] UPP, the ATLAS flavour-tagging preprocessing tool (resampling, merging, normalisation) used to make our splits.
+% verified 2026-11-27: GitHub API (umami-hep/umami-preprocessing, "UPP: Umami PreProcessing", created 2023-04-12, latest
+% release v0.3.4). No paper, DOI, Zenodo record or CITATION.cff exists, so the repository is cited. Version used for
+% our dataset: UPP hash 4f2a0f6, writer v0.2.17 (h5 attributes, factsheets/model_data_methods.md).
+@misc{UPP,
+  author       = {{UPP developers}},
+  title        = {{UPP: Umami PreProcessing}},
+  year         = {2023},
+  howpublished = {\url{https://github.com/umami-hep/umami-preprocessing}},
+  note         = {Software; version used: commit 4f2a0f6}
 }

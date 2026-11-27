@@ -2,6 +2,10 @@
 notebooks/**/*.png
 notebooks/wandb/
 
+#paper
+paper/**/*.md
+paper/figures/
+
 # slurm
 slurm/**/
 

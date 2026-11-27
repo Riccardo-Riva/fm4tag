@@ -1,0 +1,75 @@
+# Paper, latent space (claim L5): the training methods with the cross-entropy alone, epoch by epoch.
+# From scratch, fine-tuned and frozen encoders from P0 and P1, and fine-tuned from P0 with dropout 0.2 (the best case).
+# Stages: SSL-campaign finals (F_final, F_p1_nojc) and D_drop; 4 runs per method.  These runs mix protocols (per-method
+# lr / batch, cosine; D_drop 80 epochs): working plot until the protocol-v1 reruns exist.
+#
+#   sbatch slurm/plot_job.sh scripts/plot_arm_epochs.py:paper/figure_configs/latent_methods_ce.yaml
+#
+# Frozen encoders: track and jet-feature embeddings do not change (flat lines).  Every word is in `texts`.
+
+arm_epochs:
+  out_dir: paper/figures/latent/methods_ce
+  stages:
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_final_20261028_235640
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_final_20261028_235642
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_p1_nojc_20261109_175801
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_dropout/outputs/D_drop_20261113_215456
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_dropout/outputs/D_drop_20261113_215501
+  runs_per_arm: 4
+  epoch_offset: 1
+
+  arms:                              # drawing order = this order (the last one is drawn on top)
+    fr_p0: {encoder: frozen, pretraining: p0, jet_contrastive: 0.0, cells: [fr_p0s42, fr_p0s424], colour: '#1baf7a'}
+    fr_p1: {encoder: frozen, pretraining: p1, jet_contrastive: 0.0, cells: [fr_p1s42, fr_p1s424], colour: '#0b6b49'}
+    sc: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [sc], colour: '#2a78d6'}
+    ft_p0: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0s42, ft_p0s424], colour: '#eb6834'}
+    ft_p1: {encoder: finetune, pretraining: p1, jet_contrastive: 0.0, cells: [ft_p1s42, ft_p1s424], colour: '#9c2f0a'}
+    ft_p0_d: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0s42_d02, ft_p0s424_d02], colour: '#e0a100'}
+
+  ce:
+    filename: ce_train_val.png
+    train_metric: train/head/loss_ce_epoch   # epoch mean of the training CE
+    val_metric: val/head/loss_ce              # also picks each run's best epoch (run_selection.csv)
+    figsize: [8.0, 5.0]
+    zoom_filename: ce_train_val_zoom.png
+    zoom_ylim: [0.48, 0.80]
+
+  embedding_figures:                 # metric -> file; panels = `embeddings`, column val/<embedding>/<metric>
+    effective_rank: effective_rank.png
+    uniformity: uniformity.png
+  embeddings: [tracks_embedding, jets_embedding, aggregator]
+  embedding_figsize: [14.0, 4.2]
+
+  linewidth: 1.1
+  alpha: 0.8
+  linestyles: {train: '--', val: '-'}
+  ink: '#333333'
+  best_marker: {marker: '*', size: 10, edge: white, edge_width: 0.5}
+
+  texts:
+    arm:
+      sc: 'From scratch'
+      ft_p0: 'Fine-tuned (P0)'
+      ft_p1: 'Fine-tuned (P1)'
+      fr_p0: 'Frozen encoders (P0)'
+      fr_p1: 'Frozen encoders (P1)'
+      ft_p0_d: 'Fine-tuned (P0) + dropout 0.2'
+    xlabel: 'Epoch'
+    best_epoch: 'At the epoch of the run''s lowest validation CE'
+    ce:
+      title: 'Training and validation cross-entropy, CE only, 4 runs per method'
+      ylabel: 'Cross-entropy'
+      train: 'Training (epoch mean)'
+      val: 'Validation'
+      best: 'Lowest validation CE of each run'
+      zoom_title: 'Training and validation cross-entropy, CE only, 4 runs per method (zoom)'
+    effective_rank:
+      title: 'Effective rank of the embeddings (validation jets), CE only, 4 runs per method'
+      ylabel: 'Effective rank'
+    uniformity:
+      title: 'Uniformity of the embeddings (validation jets, lower = more uniform), CE only, 4 runs per method'
+      ylabel: 'Uniformity'
+    panel:
+      tracks_embedding: 'Track embeddings'
+      jets_embedding: 'Jet-feature embedding'
+      aggregator: 'Global jet embedding'

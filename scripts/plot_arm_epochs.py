@@ -96,7 +96,9 @@ def select_runs(ac: dict) -> pd.DataFrame:
     rows, skipped = [], 0
     for stage in ac['stages']:
         for run_dir in sorted(Path(stage).glob('*/seed_*')):
-            info = yaml.safe_load((run_dir / 'run_info.yaml').read_text())
+            # A run cancelled before its first epoch ended has no run_info.yaml: not completed.
+            info_file = run_dir / 'run_info.yaml'
+            info = yaml.safe_load(info_file.read_text()) if info_file.exists() else {}
             if info.get('status') != 'completed':
                 skipped += 1
                 continue

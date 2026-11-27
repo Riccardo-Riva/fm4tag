@@ -1,0 +1,658 @@
+% =====================================================================
+%  paper_draft_v1.tex  --  first full draft (2026-11-27)
+%
+%  Structure modelled on Vigl, Hartman, Heinrich, arXiv:2401.13536.
+%  Scope agreed on 2026-11-27: pretraining / training-strategy comparison and latent-space monitoring;
+%  the lambda scan is only mentioned (earlier work, GN2-sized model).
+%
+%  Colour code:  \prov{orange} = provisional number (mixed protocols), to be replaced by the protocol-v1 runs;
+%                \todo{red}    = missing content or check;  \note{blue} = comment for the authors.
+%  Citations:    every key is in refs.bib (verified, see its header); \cite{PLACEHOLDER_...} = not verified yet.
+%  Figures:      \figtodo = still to make; \figph = exists, path given (working plots in paper/figures/).
+%  Layout:       plain article, single column, so that it can move to revtex4-2 / JHEP / SciPost / MLST later.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+% \documentclass[twocolumn,10pt]{article}   % rough two-column page-count check
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!40!black,urlcolor=blue!50!black]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+\newcommand{\note}[1]{\textcolor{blue!70!black}{[\emph{#1}]}}
+\newcommand{\prov}[1]{\textcolor{orange!85!black}{#1}}
+\newcommand{\LCE}{\mathcal{L}_{\mathrm{CE}}}
+\newcommand{\LJC}{\mathcal{L}_{\mathrm{JC}}}
+\newcommand{\Ltrk}{\mathcal{L}_{\mathrm{trk}}}
+\newcommand{\Ljet}{\mathcal{L}_{\mathrm{jet}}}
+\newcommand{\from}[2]{#1$\leftarrow$#2}
+\newcommand{\ttbar}{\ensuremath{t\bar{t}}}
+\newcommand{\pT}{\ensuremath{p_{\mathrm{T}}}}
+\newcommand{\erank}{\mathrm{erank}}
+\newcommand{\unif}{\mathcal{U}}
+\newcommand{\cmark}{\checkmark}
+
+% Figure that exists: height, path, caption, label.
+\newcommand{\figph}[4]{%
+  \begin{figure}[t]\centering
+  \IfFileExists{#2}{\includegraphics[width=\linewidth,height=#1,keepaspectratio]{#2}}%
+  {\fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\texttt{\detokenize{#2}}}}}
+  \caption{#3}\label{#4}\end{figure}}
+% Figure still to make: height, short name, caption, label.
+\newcommand{\figtodo}[4]{%
+  \begin{figure}[t]\centering
+  \fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\small\textcolor{red}{FIGURE TO MAKE: #2}}}
+  \caption{#3}\label{#4}\end{figure}}
+
+\title{Contrastive pretraining for jet flavour tagging:\\
+training strategies and the latent representation}
+\author{Riccardo Riva \todo{co-authors, affiliations}}
+\date{\todo{date}}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+We study whether label-free contrastive pretraining improves the identification of $b$-jets, and how it changes
+the latent representation of the tagger.
+Our transformer embeds every jet and track feature as a separate token and, in addition to attention over the tracks
+of a jet, lets each jet and each track attend to the other jets and tracks of the batch.
+It is pretrained on 40 million unlabelled simulated jets of the ATLAS JetSet open-data sample, with an InfoNCE loss
+between a clean view and a view corrupted by CutMix and Mixup.
+We compare training from scratch, fine-tuning and frozen encoders after two pretraining recipes, with and without a
+contrastive term and dropout in the downstream training, and we monitor the effective rank and the uniformity of
+the embeddings throughout.
+\prov{Fine-tuning is the only strategy that improves on training from scratch, and which pretraining recipe works
+best depends on the downstream regularisation; frozen encoders never do.}
+Contrastive objectives drive the embeddings to high rank and near-maximal uniformity, but a better-shaped embedding
+does not give a lower classification loss: without a contrastive term the rank is lower and keeps growing as the
+model overfits.
+\prov{The best fine-tuned model improves the $c$-jet rejection by 25\% over training from scratch at equal light-jet
+and $\tau$-jet rejection.}
+\note{Abstract written for the current results; every orange sentence is re-checked after the protocol-v1 runs.}
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Identifying jets that originate from $b$- and $c$-quarks (flavour tagging) underpins a large part of the LHC
+programme, from Higgs-boson measurements in the $b\bar b$ and $c\bar c$ channels to top-quark physics and searches
+for new phenomena~\cite{ATLAS:2019,Bols:2020,CMS2018HeavyFlavour}.
+The current taggers of ATLAS and CMS are transformers that read the tracks or particle-flow candidates of a jet and
+are trained with labels from simulation: GN2 in ATLAS~\cite{GN2,GN1}, trained with the Salt
+framework~\cite{Barr2025Salt} and followed by GN3~\cite{ATLASGN3PubNote2026}, and the ParT-based UParT in
+CMS~\cite{Qu:2022,CMSDP2025081,Sarkar2024CMSRun3}, after graph and point-cloud models such as
+ParticleNet~\cite{Qu_2020}.
+Each of them maps the jet to a latent embedding that is shaped only indirectly, through the classification loss.
+
+In parallel, machine learning for jet physics is moving towards \emph{pretrained} models: a large network learns a
+general representation of jets, possibly without labels, and is then fine-tuned or applied to downstream tasks such
+as flavour tagging, quark/gluon or boosted-object tagging.
+Generative and masked pretraining~\cite{Birk2024OmniJet,golling2024masked,Leigh2025MPMTokenization}, supervised
+pretraining on large simulated samples~\cite{Mikuni2025OmniLearn,Bhimji2026OmniLearned,vigl2024finetuning},
+joint-embedding predictive architectures~\cite{Bardhan2025HEPJEPA,Letellier2026JetParticleJEPA,Rankin2026SuperJEPA}
+and contrastive learning~\cite{Dillon2022JetCLR,Zhao2024LargeScaleSSL,Harris2025Resim} have all been explored, and
+recent studies compare pretraining objectives~\cite{Elsharkawy2026PretrainObjectives,Chen2025RepLearningEval},
+measure scaling laws~\cite{ATLASScalingPub2026,Vigl2026Scaling,Uslu2026ScalingFM}, or extend the idea to event-level and reconstruction
+tasks~\cite{Hsu2026FMCollision,Mokhtar2026MLPFFM,Kakati2026Prompting}.
+Flavour tagging has received less attention: OmniLearned reports gains on an ATLAS-simulation $b$-tagging
+task~\cite{Bhimji2026OmniLearned}, and a self-supervised transformer has been studied for heavy-flavour decays at
+LHCb~\cite{Stamenkovic2026LHCbSSL}.
+
+The contrastive approaches in jet physics build their views from physics: symmetries and infrared-collinear safe
+transformations~\cite{Dillon2022JetCLR}, re-simulation of parts of the event~\cite{Harris2025Resim}, or variations
+that mimic simulation mismodelling~\cite{Sheldon2025MACK}.
+These are well motivated, but they restrict the views to what physics already suggests.
+In computer vision, contrastive learning works best with strong, composed augmentations~\cite{Chen2020SimCLR}, and
+the views should share the information needed by the task and little else~\cite{tian2020makes}.
+We explore the generic route: the jet and track features of a flavour-tagging sample form a table, and deep learning
+on tabular data has developed both a suitable architecture and suitable views.
+SAINT~\cite{somepalli2021saint} adds attention across the rows of a batch (intersample attention) to attention across
+the features of a row, and pretrains with a contrastive loss between a clean row and a row corrupted by CutMix and
+Mixup~\cite{Yun2019CutMix,Zhang2018mixup}.
+Its per-feature tokens follow FT-Transformer~\cite{Gorishniy2021FTTransformer}.
+To our knowledge, no jet tagger embeds each input feature as a separate token or lets a jet attend to other jets:
+current models tokenise particles or tracks~\cite{GN2,Qu:2022,Usman2024ParMAT,Baruah2026SParTA} or learn discrete
+codes~\cite{Birk2024OmniJet,Krupa2026Tokenization}.
+
+A second motivation is to look inside the representation.
+Contrastive learning is known to optimise the uniformity of the embedding on the
+hypersphere~\cite{Wang2020AlignmentUniformity}, and the effective rank of the embedding is used to detect collapse
+and to predict downstream performance~\cite{Roy2007EffectiveRank,Garrido2023RankMe,Jing2022DimCollapse}.
+We monitor both quantities for every pretraining and every downstream strategy, with and without contrastive terms.
+
+This paper is a controlled study of transfer learning for flavour tagging, not the construction of a foundation
+model: the backbones are small (2--7.5 million parameters), the pretraining sample has 40 million jets of a single
+process, and the only downstream task is $b$-tagging (Sec.~\ref{sec:discussion}).
+Our contributions are:
+\begin{itemize}
+  \item a flavour tagger with per-feature tokens and intersample attention, pretrained with generic tabular
+        augmentations (CutMix, Mixup) instead of physics-motivated ones (Sec.~\ref{sec:method});
+  \item a comparison of training from scratch, fine-tuning and frozen encoders after two pretraining recipes, with and
+        without a downstream contrastive term and dropout, on the same labelled jets and with a GN2 reference trained
+        on the same data (Sec.~\ref{sec:res-strategies});
+  \item a study of the latent representation (effective rank and uniformity) of every pretraining and downstream
+        strategy, which shows that contrastive objectives shape the embedding without lowering the classification
+        loss (Secs.~\ref{sec:res-pretrain} and~\ref{sec:res-latent});
+  \item \todo{architecture comparison: role of the intersample attention and of the model size
+        (Sec.~\ref{sec:res-arch}), once the runs exist.}
+\end{itemize}
+An earlier study of multi-task training (classification plus a contrastive term) as a function of the augmentation
+strength, on a variant of the model with the size of GN2, was presented in Refs.~\cite{IFAE2026,SIF2026}.
+\note{Reference the lambda scan here only; details in a later paper or an appendix.}
+
+% =====================================================================
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Transformer flavour taggers.}
+GN1 and GN2~\cite{GN1,GN2} replaced the hand-built low-level taggers of ATLAS with one transformer over the tracks of
+the jet, trained in the Salt framework~\cite{Barr2025Salt} with auxiliary track-origin and vertexing tasks; CMS
+followed with DeepJet, ParticleNet and the ParT-based UParT~\cite{Bols:2020,Qu_2020,Qu:2022,CMSDP2025081}.
+Recent work studies how such models scale with data and compute~\cite{Vigl2026Scaling}.
+All of them embed whole tracks or particles; none uses self-supervision or attention across jets.
+
+\paragraph{Deep learning on tabular data.}
+Gradient-boosted trees remain strong on tabular data~\cite{Grinsztajn2022TreesTabular,ShwartzZiv2022TabularDL}.
+Transformers for tables embed each column separately~\cite{Huang2020TabTransformer,Gorishniy2021FTTransformer};
+SAINT~\cite{somepalli2021saint} and non-parametric transformers~\cite{Kossen2021NPT} add attention between rows; and
+tabular foundation models learn in context from whole tables~\cite{Hollmann2025TabPFNNature,Qu2025TabICL}.
+Self-supervised pretraining for tables relies on corruption-based views~\cite{Yoon2020VIME,Bahri2022SCARF}.
+A jet with its tracks is a small hierarchical table: one row of jet features and a variable number of rows of track
+features.
+
+\paragraph{Contrastive learning and the latent space.}
+InfoNCE~\cite{oord2018representation} and its variants~\cite{Chen2020SimCLR,He2020MoCo,Khosla2020SupCon} pull
+together the embeddings of two views of the same sample and push apart those of different samples.
+Wang and Isola~\cite{Wang2020AlignmentUniformity} decompose the loss into an \emph{alignment} term (views of the same
+sample close) and a \emph{uniformity} term (embeddings spread on the hypersphere); the effective
+rank~\cite{Roy2007EffectiveRank} measures how many directions the embedding uses, and is a label-free predictor of
+downstream performance in vision~\cite{Garrido2023RankMe}.
+Dimensional collapse~\cite{Jing2022DimCollapse} and neural collapse in supervised training~\cite{Papyan2020NeuralCollapse}
+are the two failure-like regimes these metrics detect.
+The choice of views controls what the representation keeps~\cite{tian2020makes,Rusak2024InfoNCEGap}.
+
+\paragraph{Self-supervision and transfer in jet physics.}
+JetCLR~\cite{Dillon2022JetCLR} and its large-scale extension~\cite{Zhao2024LargeScaleSSL}, re-simulation-based
+views~\cite{Harris2025Resim} and contrastive learning against mismodelling~\cite{Sheldon2025MACK} use physics-motivated
+views.
+Masked particle modelling~\cite{golling2024masked,Leigh2025MPMTokenization}, OmniJet-$\alpha$~\cite{Birk2024OmniJet},
+OmniLearn(ed)~\cite{Mikuni2025OmniLearn,Bhimji2026OmniLearned} and JEPA-style
+models~\cite{Bardhan2025HEPJEPA,Letellier2026JetParticleJEPA,Rankin2026SuperJEPA} pretrain large jet models and
+fine-tune them; Ref.~\cite{vigl2024finetuning}, closest to our setting, compares training from scratch, frozen and
+fine-tuned backbones for a downstream analysis task, and Refs.~\cite{Elsharkawy2026PretrainObjectives,Rankin2026SuperJEPA}
+find that supervised pretraining is hard to beat when labels are plentiful.
+In machine learning, fine-tuning can distort pretrained features~\cite{Kumar2022FTDistorts}, and with enough labels
+and training time pretraining may not beat training from scratch~\cite{He2019RethinkingPretraining}.
+
+% =====================================================================
+\section{Dataset}
+\label{sec:data}
+
+We use the ATLAS JetSet open-data sample~\cite{ATLASJetSet2025}: simulated \ttbar{} events at $\sqrt{s}=13.6$\,TeV
+with the Run-3 ATLAS detector~\cite{ATLAS2024Run3Detector}, released for the training of GN2~\cite{GN2}.
+Jets with $20<\pT<250$\,GeV and $|\eta|<2.5$ are kept (about 192 million), labelled $b$, $c$, light or $\tau$ from
+the truth hadrons in a cone around the jet.
+The jets are resampled to the $(\pT,\eta)$ distribution of $c$-jets and to fixed flavour fractions
+($b:c:\mathrm{light}:\tau = 25.8:25.8:38.7:9.7\%$) with the ATLAS flavour-tagging preprocessing tool
+UPP~\cite{UPP}.
+Its successor, JetSet2~\cite{ATLASJetSet2}, was released after this work started: about 11 billion jets from 29
+samples of seven processes at 13 and 13.6\,TeV, preprocessed by reweighting instead of resampling, and used for the
+scaling studies of Refs.~\cite{ATLASScalingPub2026,Vigl2026Scaling}.
+\note{cite the CERN Open Data record and DOI of JetSet2 once published (``TBD'' in its repository on 2026-11-27).}
+
+The sample is split by event number, so that no event is shared between splits:
+39.68 million jets for pretraining (labels discarded), 18.6 million for training, 1.86 million for validation and
+1.86 million for testing.
+Each jet has 2 jet features (\pT{} and $\eta$) and up to 40 tracks with 19 features: 10 continuous (impact
+parameters and their significances, track direction relative to the jet, $q/p$ and their uncertainties) and 9
+integer hit counts in the pixel and strip detectors, the inputs of GN2 without its auxiliary labels.
+A jet has 7.2 tracks on average.
+Continuous features are standardised with the mean and standard deviation of the training split; hit counts are kept
+as integers and embedded (Sec.~\ref{sec:arch}).
+
+% =====================================================================
+\section{Architecture and training strategies}
+\label{sec:method}
+
+\subsection{Architecture}
+\label{sec:arch}
+
+\figtodo{7cm}{model diagram}{%
+Architecture and data flow.
+Left: per-feature tokens of the jet (2) and of each track (19); column attention across the features of one object,
+then intersample (row) attention across the jets, or across the tracks, of a 512-jet chunk; projectors; the
+aggregator (a transformer over the tracks of each jet, mean-pooled) and the classification head.
+The three probe points of the latent metrics are marked: track embeddings, jet-feature embedding, global jet embedding.
+Right: pretraining (two views, contrastive losses) and the three downstream strategies (from scratch, fine-tuned,
+frozen encoders).}{fig:model}
+
+Figure~\ref{fig:model} shows the model.
+Every feature of a jet or of a track becomes a token of width 16: continuous features through a small per-feature
+network (1--32--16), hit counts through a learned embedding table.
+A jet is thus a $2\times16$ grid of tokens and a track a $19\times16$ grid.
+Each object type has its own encoder of 6 blocks.
+In each block, \emph{column attention} mixes the feature tokens of one object, and \emph{row} (intersample)
+\emph{attention}~\cite{somepalli2021saint} mixes objects: the flattened token grid of each jet attends to the other jets
+of its chunk of 512 jets, and that of each track to all valid tracks of the same chunk (about 3700), regardless of the
+jet they belong to.
+Row attention uses query--key normalisation~\cite{Henry2020QKNorm,Dehghani2023ViT22B}, without which contrastive
+pretraining is unstable (App.~\ref{app:stability}); all blocks are pre-norm~\cite{Xiong2020PreLN} with GEGLU
+feed-forward layers~\cite{Shazeer2020GLU}.
+Projectors map each track to a 128-dimensional \emph{track embedding} and the jet features to a 128-dimensional
+\emph{jet-feature embedding}.
+The aggregator, modelled on GN2, is a 6-layer transformer over the track embeddings of each jet, followed by a mean over
+the tracks; concatenated with the jet-feature embedding it gives the 256-dimensional \emph{global jet embedding}, which
+an MLP head maps to the four class probabilities.
+The model has 7.5 million parameters, 70\% of them in the track row attention (Table~\ref{tab:models}).
+There are no auxiliary tasks.
+
+Because of the row attention, the output for a jet depends on the other jets of its chunk.
+At evaluation, chunks are consecutive jets of the shuffled test file.
+\todo{quantify the batch dependence: spread of $D_b$ for the same jet in different chunks.}
+
+\begin{table}[t]
+\centering\small
+\caption{Models. RC: column and row (intersample) attention in the encoders; C: column attention only. The parameter
+counts include the classification head. GN2 is the Salt~\cite{Barr2025Salt} implementation trained on the same jets without
+auxiliary tasks. \todo{fill in once the architecture comparison is run.}}
+\label{tab:models}
+\begin{tabular}{lccccc}
+\toprule
+Model & Encoder depth & Row attention & Aggregator & Parameters & Used in \\
+\midrule
+normal\_RC (this paper's main model) & 6 & \cmark & $6\times128$ & 7.5\,M & all sections \\
+normal\_C & 6 & -- & $6\times128$ & 2.2\,M & \todo{Sec.~\ref{sec:res-arch}} \\
+small\_RC & 2 & \cmark & $4\times256$ & 3.5\,M & \todo{Sec.~\ref{sec:res-arch}} \\
+small\_C & 2 & -- & $4\times256$ & 2.1\,M & \todo{Sec.~\ref{sec:res-arch}} \\
+\midrule
+GN2 (Salt, no auxiliary tasks) & -- & -- & $4\times256$ & 2.2\,M & reference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Views and contrastive losses}
+\label{sec:losses}
+
+Each batch is seen twice: once clean and once corrupted.
+The corrupted view applies CutMix to the raw inputs (each feature of each jet or track is replaced, with probability
+$\lambda$, by the same feature of another randomly chosen jet or track of the batch) and Mixup to the input
+embeddings ($x \to (1-\lambda)\,x + \lambda\,x'$ with a randomly paired object), following
+SAINT~\cite{somepalli2021saint}.
+We use $\lambda=0.4$ throughout.
+\note{$\lambda$ chosen on short frozen-encoder probes; the multi-task $\lambda$ scan of Refs.~\cite{IFAE2026,SIF2026}
+found the same range.}
+These views ignore physics on purpose: a track may receive the impact parameter of a track from another jet.
+
+For an embedding $z$, the contrastive loss is the symmetric cross-view InfoNCE~\cite{oord2018representation,Radford2021CLIP}
+\begin{equation}
+\mathcal{L} = -\frac{1}{2N}\sum_{i=1}^{N}\sum_{v=1}^{2}
+\log\frac{\exp\!\left(s(z_i^{v},z_i^{\bar v})/T\right)}{\sum_{j=1}^{N}\exp\!\left(s(z_i^{v},z_j^{\bar v})/T\right)},
+\label{eq:infonce}
+\end{equation}
+where $s$ is the cosine similarity, $v$ and $\bar v$ are the two views, $T=0.1$, and the $N$ objects are those of one
+512-jet chunk.
+It is applied to three embeddings: the track embeddings ($\Ltrk$, negatives are the other tracks of the chunk), the
+jet-feature embedding ($\Ljet$) and the global jet embedding ($\LJC$, \emph{jet contrastive}, negatives are the other
+511 jets).
+There is no separate projection head: $\LJC$ acts on the input of the classifier.
+
+\subsection{Pretraining recipes}
+\label{sec:pretrain}
+
+Three recipes are trained on the 39.68 million pretraining jets, without labels:
+\textbf{P0} $=\Ltrk+\Ljet$ trains the per-feature embeddings, the encoders and the projectors, but not the aggregator;
+\textbf{P1} $=\Ltrk+\Ljet+\LJC$ trains the aggregator as well;
+\textbf{P2} $=\LJC$ trains all parts through the global jet embedding only.
+Each recipe is trained for 30 epochs with two seeds (App.~\ref{app:hyper}); the seed with the lower validation loss is
+used downstream.
+P2 is not used downstream (Sec.~\ref{sec:res-pretrain}).
+
+\subsection{Downstream strategies}
+\label{sec:strategies}
+
+The classifier is trained on the 18.6 million labelled jets in three ways:
+\textbf{from scratch} (SC), all weights randomly initialised;
+\textbf{fine-tuned} (FT), the pretrained parts loaded, held fixed for two epochs while the head (and, after P0, the
+aggregator) warms up, then trained at one tenth of the learning rate;
+\textbf{frozen encoders} (FR), the pretrained encoders and projectors fixed, the aggregator and head trained.
+The downstream loss is the cross-entropy, optionally plus $0.3\,\LJC$ on the same views as in pretraining, and
+optionally with dropout 0.2 in all attention and feed-forward layers.
+Table~\ref{tab:kinds} lists the combinations that were trained.
+
+\begin{table}[t]
+\centering\small
+\caption{Kinds of downstream training after each pretraining. \cmark: trained with 4--6 seeds;
+(\cmark): one seed (learning-rate search); $\dagger$: trained, all runs fail (validation CE $>0.7$); --: not trained.
+\prov{Status of 2026-11-27; the protocol-v1 runs will fill the single-seed and missing cells.}}
+\label{tab:kinds}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll|cccc|cccc|cccc}
+\toprule
+ & & \multicolumn{4}{c|}{From scratch} & \multicolumn{4}{c|}{Fine-tuned} & \multicolumn{4}{c}{Frozen encoders} \\
+ & & \multicolumn{2}{c}{CE} & \multicolumn{2}{c|}{CE+JC} & \multicolumn{2}{c}{CE} & \multicolumn{2}{c|}{CE+JC}
+   & \multicolumn{2}{c}{CE} & \multicolumn{2}{c}{CE+JC} \\
+Pretraining & Objective & -- & drop & -- & drop & -- & drop & -- & drop & -- & drop & -- & drop \\
+\midrule
+none & -- & \cmark & \cmark & \cmark & $\dagger$ & & & & & & & & \\
+P0 & $\Ltrk+\Ljet$ & & & & & \cmark & \cmark & -- & -- & \cmark & \cmark & -- & -- \\
+P1 & $\Ltrk+\Ljet+\LJC$ & & & & & \cmark & (\cmark) & \cmark & $\dagger$ & \cmark & (\cmark) & \cmark & $\dagger$ \\
+P2 & $\LJC$ & & & & & -- & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Latent metrics}
+\label{sec:metrics}
+
+At the end of every validation epoch we compute, on the clean embeddings of the same 8192 validation jets, two
+label-free quantities at the three probe points of Fig.~\ref{fig:model}:
+the \emph{effective rank}~\cite{Roy2007EffectiveRank}
+\begin{equation}
+\erank(Z) = \exp\Big(-\sum_k p_k\log p_k\Big),\qquad p_k=\frac{\sigma_k}{\sum_l\sigma_l},
+\end{equation}
+where $\sigma_k$ are the singular values of the centred embedding matrix (between 1 and the embedding dimension), and
+the \emph{uniformity}~\cite{Wang2020AlignmentUniformity}
+\begin{equation}
+\unif(Z) = \log\,\frac{1}{N(N-1)/2}\sum_{i<j} e^{-t\,\lVert\hat z_i-\hat z_j\rVert^2},\qquad t=2,
+\end{equation}
+on the unit-normalised embeddings $\hat z$ (more negative is more uniform; about $-4$ for points spread uniformly on a
+high-dimensional sphere).
+\todo{alignment $\mathbb{E}\lVert\hat z^{\,\mathrm{clean}}-\hat z^{\,\mathrm{aug}}\rVert^2$ between the two views of the
+same jet, and all three metrics on training jets, computed from the saved checkpoints (best and last epoch).}
+
+\subsection{Training protocol and evaluation}
+\label{sec:protocol}
+
+\prov{The results of Secs.~\ref{sec:res-strategies} come from two protocols: the first campaign (learning rate and
+batch size tuned per strategy, cosine schedule, early stopping) and protocol~v1, used for the four-way experiment of
+Sec.~\ref{sec:res-reg}: batch 12\,800 for every strategy, AdamW~\cite{Loshchilov2019AdamW} with learning rate
+$10^{-3}$, a warmup--stable--decay schedule~\cite{Hu2024MiniCPM,Hagele2024WSD} over 80 epochs (5\% warmup, linear
+decay over the last 20\%), gradient clipping at 1.0, no early stopping, the checkpoint with the lowest validation
+cross-entropy, and the class-weighted cross-entropy of GN2 (weights 1.5, 1.5, 1.0, 4.0 for $b$, $c$, light, $\tau$).}
+\todo{all final numbers from protocol v1, $\geq3$ seeds, mean $\pm$ standard deviation.}
+
+The GN2 reference is trained in Salt~\cite{Barr2025Salt} on the same 18.6 million jets with the same inputs and
+the class-weighted cross-entropy, without auxiliary tasks, 8 seeds.
+
+The $b$-tagging discriminant is
+$D_b=\ln\left[p_b/\left(f_c\,p_c+f_\tau\,p_\tau+(1-f_c-f_\tau)\,p_\mathrm{light}\right)\right]$.
+For each model, $f_c$ and $f_\tau$ are chosen on the validation split to maximise the $c$-jet rejection at the 80\%
+$b$-jet efficiency working point, under the condition that the light- and $\tau$-jet rejections are not lower than
+those of the reference; the rejections are then quoted on the test split at the 77\% working point.
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Pretraining and its latent space}
+\label{sec:res-pretrain}
+
+Table~\ref{tab:pretrain} summarises the three pretrainings at their last epoch.
+P0 and P1 bring the track and jet-feature embeddings close to maximal uniformity ($\unif\approx-3.9$) with high rank
+(117--124 of 128 for the tracks).
+P1 also trains the aggregator, whose global jet embedding reaches rank 130 of 256 at the same uniformity.
+P2, which trains the network only through the global jet embedding, collapses the jet-feature embedding to rank 1--2
+and leaves the track embeddings far from uniform ($\unif\approx-0.5$, rank 60): the contrastive signal on the pooled
+embedding does not reach the per-object representations.
+For this reason P2 is not used downstream.
+\todo{one figure: loss and effective rank vs epoch, P0 / P1 / P2 (working plots in
+\texttt{paper/figures/latent/pretrain/}).}
+
+\begin{table}[t]
+\centering\small
+\caption{Latent metrics at the end of pretraining (epoch 30, mean of two seeds, 8192 validation jets). The global jet
+embedding of P0 comes from an untrained aggregator and is not meaningful.}
+\label{tab:pretrain}
+\begin{tabular}{l|cc|cc|cc}
+\toprule
+ & \multicolumn{2}{c|}{Track embeddings (128)} & \multicolumn{2}{c|}{Jet-feature embedding (128)} & \multicolumn{2}{c}{Global jet embedding (256)} \\
+Recipe & $\erank$ & $\unif$ & $\erank$ & $\unif$ & $\erank$ & $\unif$ \\
+\midrule
+P0 ($\Ltrk+\Ljet$)        & 117 & $-3.92$ & 62 & $-3.85$ & (173) & ($-3.88$) \\
+P1 ($\Ltrk+\Ljet+\LJC$)   & 124 & $-3.93$ & 62 & $-3.85$ & 130 & $-3.93$ \\
+P2 ($\LJC$)               & 60  & $-0.47$ & 1.5 & $-0.09$ & 127 & $-3.93$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison of training strategies}
+\label{sec:res-strategies}
+
+\note{Numbers below are provisional (orange): they mix the first-campaign protocol and the dropout runs (80-epoch cosine),
+use the unweighted cross-entropy, and the fine-tuned and frozen runs rest on one pretraining seed. They will be replaced
+by the protocol-v1 runs.}
+
+\figtodo{6cm}{best validation CE per strategy, and test rejections relative to SC and to GN2}{%
+Left: lowest validation cross-entropy of each strategy (mean and spread over seeds).
+Right: light-, $c$- and $\tau$-jet rejection at the 77\% working point relative to training from scratch, with the
+fractions optimised per model; GN2 trained on the same jets as reference.}{fig:strategies}
+
+\begin{table}[t]
+\centering\small
+\caption{\prov{Lowest validation cross-entropy (mean of 4 runs) and $c$-jet rejection at the 77\% working point relative
+to training from scratch, at equal light- and $\tau$-jet rejection.} \todo{protocol v1, class-weighted CE, GN2 row, uncertainties.}}
+\label{tab:strategies}
+\begin{tabular}{lcc}
+\toprule
+Strategy & Validation CE & $c$-rejection / SC \\
+\midrule
+From scratch (SC) & \prov{0.6240} & 1 \\
+\from{FT}{P0} & \prov{0.6312} & \prov{0.85} \\
+\from{FT}{P0}, dropout 0.2 & \prov{0.6105} & \prov{1.25} \\
+\from{FT}{P1} & \prov{0.6158} & \prov{1.11} \\
+\from{FR}{P0} & \prov{0.6500} & \prov{0.48} \\
+\from{FR}{P1} & \prov{0.6361} & \prov{0.77} \\
+SC + JC & \prov{0.6241} & \prov{1.01} \\
+\from{FT}{P1} + JC & \prov{0.6288} & \prov{0.93} \\
+\from{FR}{P1} + JC & \prov{0.6436} & -- \\
+\midrule
+GN2 (same jets) & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\prov{Fine-tuning is the only strategy that improves on training from scratch (Table~\ref{tab:strategies},
+Fig.~\ref{fig:strategies}): \from{FT}{P1} lowers the validation cross-entropy from 0.6240 to 0.6158 and raises the
+$c$-jet rejection by 11\%, and \from{FT}{P0} with dropout reaches 0.6105 and $+25\%$.
+Frozen encoders are always worse than both fine-tuning and training from scratch, by more than the spread between
+seeds.
+Which recipe is better depends on the regularisation: without dropout P1 beats P0, both fine-tuned and frozen; with
+dropout, fine-tuning after P0 is the best model, while a single-seed run of \from{FT}{P1} with dropout is worse than
+without (0.643 vs 0.615).}
+\todo{GN2 on the same jets: class-weighted validation CE $0.6146\pm0.0006$ (8 seeds) is lower than our model from
+scratch ($0.6258\pm0.0050$, protocol v1); test rejections of GN2 to be computed (predictions exist). This decides
+whether the result reads ``pretraining beats GN2'' or ``pretraining narrows the gap to GN2''.}
+
+\subsection{The latent space during downstream training}
+\label{sec:res-latent}
+
+\figph{6cm}{figures/latent/fourway/effective_rank.png}{%
+Effective rank of the track, jet-feature and global jet embeddings on validation jets, epoch by epoch, for training
+from scratch with the cross-entropy alone (CE), with the jet contrastive term (CE+JC) and with dropout 0.2; 6 runs
+each, protocol v1. Stars: epoch of each run's lowest validation cross-entropy.
+\note{working plot; the paper version will show mean and band per case.}}{fig:latent-rank}
+
+\figph{6cm}{figures/latent/fourway/uniformity.png}{%
+As Fig.~\ref{fig:latent-rank}, for the uniformity (lower is more uniform).}{fig:latent-unif}
+
+Figures~\ref{fig:latent-rank} and~\ref{fig:latent-unif} follow the embeddings of the model trained from scratch.
+With the jet contrastive term, the global jet embedding is close to maximal uniformity from the first epochs
+($\unif=-3.91$ at the best epoch, against $-2.66$ with the cross-entropy alone) and uses more directions (effective
+rank 132 against 93).
+Yet the two reach the same validation cross-entropy ($0.6262\pm0.0023$ and $0.6258\pm0.0050$,
+Sec.~\ref{sec:res-reg}): a more uniform, higher-rank embedding is not a better classifier input.
+This is expected for uniformity, which the InfoNCE loss optimises directly~\cite{Wang2020AlignmentUniformity}, and it
+is a counterexample in our setting to the use of the rank as a label-free predictor of downstream
+performance~\cite{Garrido2023RankMe}.
+
+Without the contrastive term the global jet embedding behaves differently: its rank is lower at the best epoch and
+keeps growing while the model overfits, from 59 after the first epoch to 93 at the best epoch (epochs 4--8) and 113
+at the end of training, while its uniformity first improves (to $-2.7$ at the best epoch) and then degrades.
+With the contrastive term the rank peaks (about 138) within the first five epochs and settles at 126.
+Dropout lowers the final rank (about 105) but does not change the trend.
+The growth of the rank during overfitting suggests that the network uses new directions of the embedding to separate
+individual training jets rather than classes, the opposite of the neural collapse seen in the last layer of
+over-trained classifiers~\cite{Papyan2020NeuralCollapse}.
+\todo{check on training jets (checkpoints at the best and last epoch): if the rank grows faster on training than on
+validation jets, the memorisation reading holds.}
+
+The per-object embeddings tell a different story.
+In all three cases the rank of the track embeddings first drops (to 44--50 around epoch 5) and then grows (to 69--76
+at epoch 80).
+With the jet contrastive term the track embeddings become \emph{less} uniform as training proceeds ($\unif$ from
+$-2.8$ to between $-0.7$ and $-1.6$), and the jet-feature embedding loses the rank and uniformity it has in the
+first epochs (rank $25\to8$, $\unif$ from $-3.2$ to $-0.8$), while the global jet embedding stays at $\unif=-3.91$.
+A contrastive loss on the pooled embedding thus does not make the per-object embeddings uniform, as already seen for
+P2 in pretraining (Sec.~\ref{sec:res-pretrain}).
+
+\figph{6cm}{figures/latent/methods_ce/effective_rank.png}{%
+Effective rank of the embeddings for the downstream strategies trained with the cross-entropy alone: from scratch,
+fine-tuned and frozen encoders after P0 and P1, and fine-tuned after P0 with dropout 0.2 (4 runs each). With frozen
+encoders the track and jet-feature embeddings do not change. \prov{First-campaign protocol.}}{fig:latent-methods}
+
+Figure~\ref{fig:latent-methods} compares the downstream strategies.
+Pretraining hands over track and jet-feature embeddings at maximal uniformity ($\unif\approx-3.9$) and high rank
+(113--126 and 62).
+Once the pretrained parts are released (epoch 3), fine-tuning moves them away from this geometry, and \prov{the
+better the fine-tuned model, the further it moves}:
+after P1 the track rank falls to about 80 and the uniformity to between $-2.2$ and $-2.8$; after P0 with dropout, the
+best model, to about 68 and between $-1.2$ and $-1.8$.
+Fine-tuning after P0 without dropout stays close to the pretrained geometry (track rank 110--118, $\unif\approx-3.85$)
+and is worse than training from scratch.
+\prov{The jet-feature embedding shows the same ordering.}
+With frozen encoders the per-object embeddings cannot move; only the aggregator adapts.
+\prov{These runs use the first-campaign protocol with early stopping (Sec.~\ref{sec:protocol}).}
+Read together with Sec.~\ref{sec:res-pretrain}, the contrastive geometry (embeddings spread uniformly over the
+sphere) is not the one the classifier needs.
+A classifier needs the jets of one flavour grouped together.
+Pretraining is useful as a starting point that fine-tuning is free to leave, not as a representation to keep.
+\todo{same figure with CE+JC downstream: \texttt{paper/figures/latent/methods\_jc/}; uniformity version in
+\texttt{methods\_ce/uniformity.png}; paper version as mean and band per strategy.}
+
+\subsection{Regularisation: contrastive term versus dropout}
+\label{sec:res-reg}
+
+\figph{6cm}{figures/latent/fourway/ce_train_val_zoom.png}{%
+Training (dashed) and validation (solid) cross-entropy from scratch with CE, CE+JC and CE+dropout, 6 runs each,
+protocol v1.}{fig:fourway-ce}
+
+The contrastive term delays overfitting in multi-task training~\cite{IFAE2026,SIF2026}; the four-way experiment asks
+whether it does more than a standard regulariser.
+With protocol v1 and 6 seeds per case (Fig.~\ref{fig:fourway-ce}), CE and CE+JC reach the same validation
+cross-entropy ($0.6258\pm0.0050$ and $0.6262\pm0.0023$), with half the spread between seeds for CE+JC; CE with dropout
+0.2 is worse on average ($0.6360\pm0.0174$; median 0.6285, two of the six runs at 0.653 and 0.663), but its best
+epoch moves from 4--8 to 14--23.
+Combining the contrastive term with dropout fails in every setting we tried: from scratch (6 runs, best validation
+cross-entropy 0.74--0.84), and after fine-tuning or with frozen encoders at three learning rates (0.71--0.79).
+\prov{After pretraining the picture changes: dropout makes \from{FT}{P0} the best model, while it hurts training from
+scratch and frozen encoders (Sec.~\ref{sec:res-strategies}).}
+\todo{fine-tuned and frozen versions of the four-way experiment (protocol v1); an explanation of the JC + dropout failure
+(embedding collapse? see App.~\ref{app:stability}).}
+
+\subsection{Architecture comparison}
+\label{sec:res-arch}
+
+\todo{PLACEHOLDER. Pretrainings of small\_RC, small\_C and normal\_C (Table~\ref{tab:models}) are running (P0, P1, P2,
+40 epochs, 4--5 seeds). Questions: (i) how much of the gain of pretraining lives in the intersample attention (RC vs C);
+(ii) does it depend on the model size (normal vs small); (iii) does pretraining help a model with the structure and
+size of GN2 (small\_C)?}
+
+% =====================================================================
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+\paragraph{Why fine-tuning and not frozen encoders.}
+\prov{Frozen encoders lose to training from scratch even after P1, so the contrastive representation is not
+sufficient for flavour tagging as it is: the features most useful for $b$-tagging (impact-parameter significances,
+their correlations across tracks) are not among those the views force the encoder to keep.
+Fine-tuning starts from a well-conditioned, high-rank representation and adapts it, which acts as an
+initialisation~\cite{He2019RethinkingPretraining,Kumar2022FTDistorts}.}
+\todo{test: linear probe of the pretrained embeddings for the flavour, per probe point.}
+
+\paragraph{Geometry is not performance.}
+The latent metrics are useful diagnostics: a fall of the rank or of the uniformity is the first sign of a collapse
+(App.~\ref{app:stability}), and the different behaviour with and without contrastive terms is clear.
+But between runs that train correctly, neither metric predicts the classification loss.
+\note{Alignment answers a complementary question: how invariant the embedding is to CutMix and Mixup; it may explain
+why the contrastive term and dropout do not combine.}
+
+\paragraph{Limitations.}
+This is not a foundation-model study.
+The backbones are small (2--7.5 million parameters), the pretraining sample has 40 million jets of one process
+(\ttbar) and one simulation, and it is resampled like the labelled data; the only downstream task is $b$-tagging on
+the same sample, so we test transfer learning, one ingredient of foundation models, not generality across tasks or
+data.
+The methods studied here can be explored in a foundation-model setting, with samples such as
+JetSet2~\cite{ATLASJetSet2} (seven processes, two centre-of-mass energies, 250 times more jets) and the scaling
+behaviour of Refs.~\cite{ATLASScalingPub2026,Vigl2026Scaling,Uslu2026ScalingFM}.
+The scaling study of ATLAS also puts our overfitting in context: for a flavour-tagging transformer it finds that
+models overfit a fixed dataset of $D$ jets above about $N$ parameters with $D\approx0.062\,N^{1.37}$~\cite{ATLASScalingPub2026},
+which places our 2--7.5 million-parameter models well inside the overfitting regime on 18.6 million labelled jets
+(the threshold for 7.5 million parameters is about $1.6\times10^{8}$ jets).
+\note{indicative only: different architecture and parameter counting; check before keeping.}
+Further limitations:
+the predictions depend on the other jets of the chunk through the intersample attention;
+GN2 is trained without its auxiliary tasks, so the reference is weaker than the published tagger;
+the results are on simulation only, and robustness to data--simulation differences is not tested;
+\prov{the fine-tuned and frozen results rest on one pretraining seed per recipe.}
+
+% =====================================================================
+\section{Conclusions and outlook}
+\label{sec:conclusions}
+
+We studied contrastive pretraining for jet flavour tagging with a tabular-inspired transformer, generic augmentations
+and a systematic comparison of downstream strategies on the same labelled jets.
+\prov{Pretraining helps only through fine-tuning, and the best recipe depends on the downstream regularisation;
+frozen encoders and contrastive multi-task training from scratch give no gain.}
+Contrastive objectives reliably shape the latent space, with high rank and near-maximal uniformity, but this geometry
+does not by itself give a better tagger, and without them the rank grows as the model overfits.
+\todo{one sentence on the architecture comparison.}
+Natural next steps are robustness to data--simulation and simulation--simulation differences, physics-motivated views
+next to the generic ones, contrastive pretraining of GN2 itself in Salt, and larger pretraining samples.
+
+% =====================================================================
+\section*{Acknowledgements}
+\todo{computing resources, funding, ATLAS open data.}
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+% =====================================================================
+\appendix
+
+\section{Hyper-parameters and compute}
+\label{app:hyper}
+\todo{table: pretraining (batch 12\,288, 30 epochs, cosine, clip 1.0, lr $10^{-3}$, bf16) and downstream settings per
+protocol; GPU hours; hardware (NVIDIA L40S / A40).}
+
+\section{Training stability}
+\label{app:stability}
+\todo{(i) attention-logit growth in the row attention during contrastive pretraining (one-hot attention, gradient spikes,
+collapsed track embeddings: rank 2.8, $\unif=-0.26$ in an early P0 run), cured by QK-normalisation;
+(ii) from scratch with CE+JC, most runs collapse to the class priors without gradient clipping at 1.0 (track uniformity
+$\to0$, rank of the global jet embedding $135\to24$--$41$); (iii) CE+JC with dropout fails in every setting.
+Latent metrics as early-warning signals.}
+
+\section{Fewer labels}
+\label{app:labels}
+\todo{label-fraction scan, 1--100\% of the labelled jets: \from{FT}{P0} (no dropout, first-campaign protocol) never
+overtakes training from scratch, and the gap shrinks as the labels grow. P1 and the dropout recipe not scanned.}
+
+\section{Learning-rate search}
+\label{app:lr}
+\todo{protocol v1, 16 cases $\times$ 3 learning rates, one seed: most cases flat within 0.003 (seed noise).}
+
+\end{document}

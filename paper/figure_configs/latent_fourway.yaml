@@ -1,0 +1,67 @@
+# Paper, latent space (claims L1-L3): the four-way experiment from scratch, epoch by epoch.
+# CE / CE + JC / CE + dropout, 6 seeds each (protocol v1: batch 12800, WSD 80 epochs, class-weighted CE, clip 1.0).
+# CE + JC + dropout is left out: 4 of its 6 runs were cancelled at epoch 35 (not `completed`), and runs_per_arm is
+# one number for all arms; it is a failure case for the stability appendix.
+#
+#   sbatch slurm/plot_job.sh scripts/plot_arm_epochs.py:paper/figure_configs/latent_fourway.yaml
+#
+# Embedding metrics: EmbeddingMetrics callback, clean embeddings of 8192 validation jets per epoch (no training-jet
+# value is logged).  Every word on the figures is in `texts`.
+
+arm_epochs:
+  out_dir: paper/figures/latent/fourway
+  stages:
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/T4way_shared_20261123_170752
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/T4way_full_20261123_170747
+  runs_per_arm: 6
+  epoch_offset: 1
+
+  arms:                              # drawing order = this order (the last one is drawn on top)
+    ce_drop: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [t3_ce_drop], colour: '#1baf7a'}
+    ce: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [t1_ce], colour: '#2a78d6'}
+    ce_jc: {encoder: scratch, pretraining: null, jet_contrastive: 0.3, cells: [t2_ce_jc], colour: '#eb6834'}
+
+  ce:
+    filename: ce_train_val.png
+    train_metric: train/head/loss_ce_epoch   # epoch mean of the training CE
+    val_metric: val/head/loss_ce              # also picks each run's best epoch (run_selection.csv)
+    figsize: [8.0, 5.0]
+    zoom_filename: ce_train_val_zoom.png
+    zoom_ylim: [0.48, 0.80]
+
+  embedding_figures:                 # metric -> file; panels = `embeddings`, column val/<embedding>/<metric>
+    effective_rank: effective_rank.png
+    uniformity: uniformity.png
+  embeddings: [tracks_embedding, jets_embedding, aggregator]
+  embedding_figsize: [14.0, 4.2]
+
+  linewidth: 1.1
+  alpha: 0.8
+  linestyles: {train: '--', val: '-'}
+  ink: '#333333'
+  best_marker: {marker: '*', size: 10, edge: white, edge_width: 0.5}
+
+  texts:
+    arm:
+      ce: 'CE'
+      ce_jc: 'CE + JC'
+      ce_drop: 'CE + dropout 0.2'
+    xlabel: 'Epoch'
+    best_epoch: 'At the epoch of the run''s lowest validation CE'
+    ce:
+      title: 'Training and validation cross-entropy, from scratch, 6 runs per case'
+      ylabel: 'Cross-entropy'
+      train: 'Training (epoch mean)'
+      val: 'Validation'
+      best: 'Lowest validation CE of each run'
+      zoom_title: 'Training and validation cross-entropy, from scratch, 6 runs per case (zoom)'
+    effective_rank:
+      title: 'Effective rank of the embeddings (validation jets), from scratch, 6 runs per case'
+      ylabel: 'Effective rank'
+    uniformity:
+      title: 'Uniformity of the embeddings (validation jets, lower = more uniform), from scratch, 6 runs per case'
+      ylabel: 'Uniformity'
+    panel:
+      tracks_embedding: 'Track embeddings'
+      jets_embedding: 'Jet-feature embedding'
+      aggregator: 'Global jet embedding'
