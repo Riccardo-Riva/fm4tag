@@ -1,6 +1,8 @@
 # P0 / P1 / P2 pretrainings of small_RC, small_C and normal_C (2026-11-25 →)
 
-**Status (2026-11-26 23:15):** small_RC running (8 of 12 runs; its third pack pending); normal_C and small_C queued.
+**Status (2026-12-01):** all 36 runs finished their 40 epochs (every task `.done`, `run_info` completed, `last.ckpt`
+present). 5 of them ended above their own best validation loss, 4 through a loss spike (see Results). Focus (owner,
+2026-11-27): small_RC and small_C first, normal_C secondary.
 
 ## Question
 First contrastive pretrainings of three models, to be fine-tuned and compared with the same models trained from scratch:
@@ -64,9 +66,11 @@ normal_C 2.13 M.
   - small_RC: two per card, `@mem` 17 / 23 / 16 (measured + margin; never two P1), `@est` 13300 s.
   - small_C: two per card with small_RC's numbers as upper bounds (small_C does a subset of its work): `@mem`
     17 / 23 / 16, `@est` 9000 s (small_RC's slowest shared epoch, P1 next to P2: 5460 s on L40S, × 1.56 for an A40).
-  - normal_C: one per card first (`@mem` 40, `@est` 6650 s = normal_RC's P1 alone on an A40), two trainings one after
-    the other per card; pairs once its first epoch has measured the real peak.
-  - Measured with two per card on L40S (small_RC): P0 next to P0 61 min per epoch, P1 next to P2 91 min, P2 56 min.
+  - normal_C: one per card (`@mem` 40, `@est` 6650 s = normal_RC's P1 alone on an A40), trainings one after the other
+    on each card. Measured P0 peak 21.1 GiB (CPU estimate 6.0), so even two P0 exceed the 40 GiB budget: it stays one
+    per card.
+  - Measured on L40S, per epoch (first 9–22 epochs): small_RC P0 next to P0 64 min, P1 next to P2 98 min, P2 next to
+    P1 57 min; normal_C P0 alone 38 min.
 
 ## Stages and configs
 | Stage | What |
@@ -81,7 +85,32 @@ CPU (`cells_loss_check.py` in the session scratchpad): all 9 cells give a finite
 encoders and the aggregator; P0 leaves the aggregator frozen.
 
 ## Results
-Pending.
+Validation loss (each cell's own loss; P0 and P1 are sums of per-object terms, so compare models within a row) at the
+last epoch, the checkpoint the downstream loads. Seeds in brackets ended above their best (see below).
+
+| Cell | small_RC | small_C | normal_C |
+|---|---|---|---|
+| P0 | 5.473–5.496 | 5.846–5.888 | 5.706–5.746 |
+| P1 | 5.772, 5.790 (s42 6.428, s4242 7.174) | 6.159–6.238 (s4242 12.638) | 5.966–6.013 |
+| P2 | 0.243–0.245 (s42 2.982) | 0.280–0.283 (s42424 0.371) | 0.241–0.242 |
+
+Peak GPU memory (GiB): small_RC 16.7 / 22.7 / 15.4, small_C 13.1 / 19.0 / 11.7, normal_C 21.2 / 30.0 / 23.0
+(P0 / P1 / P2).
+
+Failed or damaged runs:
+- **p2_small_RC seed 42 broke during its warmup** and never recovered. In epoch 1, while the learning rate climbs to
+  1e-3, its gradient norm rose to 57 (seed 424: under 5) and its loss went from 1.2 up to 3.5. It ended at val loss
+  2.98, against 0.24 for the other three seeds; the aggregator's effective rank is 60, against 126.
+- **Loss spikes in the constant-lr phase** (lr 1e-3, before the decay of epochs 33–40), within one epoch: the gradient
+  norm jumps about ten-fold (3 → 30–50 in small_RC, 10 → 60–400 in small_C) and every loss term rises, the per-track
+  contrastive term included. The decay brings it partly back, never to the level before the spike.
+  - p1_small_RC seed 4242: epoch 26 (5.93 → 8.2), last 7.17; best checkpoint epoch 24, 5.904.
+  - p1_small_RC seed 42: epoch 28 (5.90 → 7.1), last 6.43; best checkpoint epoch 27, 5.900.
+  - p1_small_C seed 4242: epoch 30 (6.32 → 8.2, then 12.7 at epoch 33), last 12.64; best checkpoint epoch 28, 6.308.
+  - p2_small_C seed 42424: a small one at epoch 36 (0.32 → 0.43), last 0.371; best checkpoint epoch 27, 0.304.
+  - p1_small_C seed 424 ended at 6.238, just above its best 6.215 (no spike).
+- Where the spikes are: never in P0 (aggregator not trained) and never in normal_C. Only P1 / P2 of the two small
+  models, which share the GN2-shaped aggregator (`transformer_v1_small`, width 256). A hypothesis, not tested.
 
 ## Folder layout
 | Folder | Content | In git |
