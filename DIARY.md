@@ -253,3 +253,47 @@ warmup_frac,warmup_epochs,decay_frac}` → `optimizer.*`; `optimizer.backbone_lr
   "narrows the gap".
 
 **Next.** Owner reviews the draft and the plots; then the checkpoint script (train jets + alignment) after go-on.
+
+## 2026-11-27 → 12-02 — four-case plots, pretraining outcome, small_RC downstream launched
+
+**Done.**
+- `scripts/plot_case_grid.py` + `experiments/2026-11_four-way-jc-dropout/configs/case_grid.yaml`: lowest val CE of the
+  four cases (CE / CE+JC / CE+dropout / CE+JC+dropout) per kind of training (from scratch, fine-tuned, frozen: the
+  SSL-campaign + D_drop runs; the four-way test separately), and per-training epoch figures (CE, effective rank,
+  uniformity). The pretraining (P0 / P1) is read from each run's config and shown in the labels. GN2 level drawn only
+  where the loss matches (class-weighted: the four-way test). No titles or footnotes in the images (owner).
+- GN2's unweighted val CE: job + script prepared (`slurm/gn2_val_ce.sh`, `diagnostics/gn2_val_ce.py` in the four-way
+  experiment), not run (see Numbers: it would mislead).
+- `2026-11_pretrain-saint-small`: all 36 runs finished 40 epochs (2026-12-01); results and failures in its README.
+- `notebooks/261201_small-normal_RC-C_Pretrain_inspection.ipynb`: run table, per-epoch metrics, run summary
+  (last vs best), `select(query, EXCLUDE)`, mean ± std curves, per-run final values, step-level spikes.
+- New experiment `2026-12_downstream-saint-small`: stage `D_small_RC_20261202_120200`, 84 runs, packs 7979179–89
+  (10 × 2 GPUs, 2 runs per card), submitted 2026-12-02 12:10, pending.
+
+**Decisions (owner).**
+- Focus on small_RC and small_C; normal_C secondary (2026-11-27).
+- Downstream of small_RC: SC, FT and FR from P0 / P1 / P2, CE only, protocol v1 (class-weighted CE, batch 12800, lr 1e-3,
+  pretrained parts 1e-4, clip 1.0, WSD 4-epoch warmup + 20 % decay, no early stopping), 6 seeds; each also with
+  dropout 0.2 as in the four-way test. FR = encoders frozen, aggregator + head train.
+- One pretraining seed per type, the lowest pretraining val loss: P0 s42, P1 s424, P2 s424 (`last.ckpt` = epoch 40).
+- 40 epochs without dropout, 60 with; whether to train longer is decided from the plots. A `stable.ckpt` at the end of
+  the constant phase (32 / 48) makes that possible (resume with a larger max_epochs; the schedule is rebuilt from it).
+
+**Numbers.**
+- Pretraining, last-epoch val loss (healthy seeds): P0 small_RC 5.47–5.50, small_C 5.85–5.89, normal_C 5.71–5.75;
+  P1 5.77–5.79 / 6.16–6.24 / 5.97–6.01; P2 0.243–0.245 / 0.280–0.283 / 0.241–0.242.
+- Damaged pretrainings: p2_small_RC s42 (broke in warmup, 2.98); loss spikes in the constant-lr phase in
+  p1_small_RC s4242 (epoch 26, last 7.17 vs best 5.90), s42 (epoch 28, 6.43 vs 5.90), p1_small_C s4242 (epoch 30,
+  12.64 vs 6.31), p2_small_C s42424 (epoch 36, 0.371 vs 0.304). Never in P0 or normal_C.
+- GN2 test predictions (s424242424): CE 0.650 unweighted vs 0.612 class-weighted. GN2 trained with class weights looks
+  worse than every unweighted-CE run on the unweighted CE, so a GN2 line is drawn only next to class-weighted runs.
+- Peak GPU memory of the pretrainings (GiB, P0 / P1 / P2): small_RC 16.7 / 22.7 / 15.4, small_C 13.1 / 19.0 / 11.7,
+  normal_C 21.2 / 30.0 / 23.0.
+
+**Open questions.**
+- The spikes: only P1 / P2 of the small models, which share the GN2-shaped aggregator; untested hypothesis.
+  small_RC P1 has 2 healthy seeds (below 3): new seeds or a recipe fix before its comparisons rely on seed spread.
+- With / without dropout differ in length (60 vs 40 epochs) in `D_small_RC`.
+
+**Next.** Check the first minutes and first epochs of `D_small_RC` (all tasks start; real memory and s/epoch to
+tighten `@mem` / `@est`); then small_C and normal_C stages.
