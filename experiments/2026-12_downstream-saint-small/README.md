@@ -1,7 +1,9 @@
 # Downstream training of small_RC, small_C and normal_C: from scratch, fine-tuned, frozen (2026-12-02 →)
 
-**Status:** small_RC submitted 2026-12-02 12:10 (stage `D_small_RC_20261202_120200`, packs 7979179–89, pending).
-small_C and normal_C later.
+**Status (2026-12-03 09:35):** small_RC (stage `D_small_RC_20261202_120200`, packs 7979179–89) running: 38 of 84
+runs done (every no-dropout cell except 4 `ft_p2` seeds at epoch 32), 36 running, 10 waiting (`ft_p2_d02` 4,
+`fr_p2_d02` 6); no failure. Pack 7979183 found another job on its GPU, waited 30 min and requeued itself (pending, no
+task claimed). small_C and normal_C later.
 
 ## Question
 Does the contrastive pretraining of `2026-11_pretrain-saint-small` (P0 / P1 / P2) help the downstream tagger, fine-tuned
@@ -56,6 +58,11 @@ pretraining); `scripts/check_cell_dropout.py`: every dropout 0.2 in the `_d02` c
 Packing: `@mem` 20 GiB (bound: normal_RC's downstream peak at batch 12800 in the four-way test, 18.3–20 GiB; small_RC
 needed about half of normal_RC's memory in pretraining); `@est` 4250 s/epoch (bound: normal_RC's CE shared on an L40S,
 2720 s, × 1.56 for an A40). Both to be tightened from the first epochs.
+
+Measured (two runs per card): peak reserved GPU memory `sc` / `ft_*` 8.6 GiB, `fr_*` 4.5 GiB, with dropout 7.9 / 3.4
+GiB; time per epoch `sc` / `ft_*` 810 s on L40S, 1270 s on A40; `fr_*` 485 / 685 s; with dropout 1070–1820 s. The
+bounds above were 2.3× (memory) and 3–5× (time) too high; no effect on this stage (2 runs per card is the cap, the
+walltime has room), to be used for the small_C and normal_C stages.
 
 ## Results
 Pending.
