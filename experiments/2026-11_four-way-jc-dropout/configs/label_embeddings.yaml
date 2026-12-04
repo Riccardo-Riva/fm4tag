@@ -1,0 +1,121 @@
+# Embedding quality per jet flavour (scripts/label_embeddings.py): effective rank and uniformity of the track,
+# jet-feature and global jet embeddings of every run's best checkpoint (lowest val CE), on the test jets of one
+# flavour at a time, plus all flavours together.  One 2-GPU job (extraction + metrics, then the tables):
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/logs/label_embeddings_%j.log \
+#     slurm/label_embeddings_job.sh experiments/2026-11_four-way-jc-dropout/configs/label_embeddings.yaml
+#
+# Owner, 2026-12-02: test split; CE + JC + dropout left out (every seed failed); outliers by the MAD rule below.
+# Owner, 2026-12-03: 65536 jets (tracks) per group; every kind of training of case_grid.yaml, one figure each.
+# The SSL-campaign trainings (scratch / finetune / frozen) follow another protocol than the four-way test (scratch_v1):
+# compare within a figure.  Fine-tuned and frozen: CE + JC starts from P1, the other cases from P0.
+
+label_embeddings:
+  out_dir: experiments/2026-11_four-way-jc-dropout/outputs/label_embeddings_n65536   # npz ~335 MB per run, not in git
+  split: test                  # embeddings from each run's <split>_dataset_path
+  n_per_group: 65536           # rows per flavour group, for both metrics (uniformity over all pairs)
+  batch_size: 12800            # as in training; a multiple of the chunk size (512)
+  precision: bf16              # autocast as in training (bf16-mixed); CPU always runs fp32
+  num_workers: 6
+  uniformity_seed: 0           # val check only: the callback's uniformity draws 4096 of its 8192 rows
+  monitor: val/head/loss_ce    # best epoch = its lowest value
+  embeddings: [tracks_embedding, jets_embedding, aggregator]
+  groups: {b: 0, c: 1, light: 2, tau: 3, all: null}   # flavour_label code; null = every jet in file order
+
+  # A run is an outlier when its best val CE lies above median + k_mad x 1.4826 x MAD of its training and case.
+  # Owner, 2026-12-03: kept, knowing it drops 4 runs (scratch_v1 t2 s42424242, t3 s4242; scratch sc s42424,
+  # scjc_clip1 s42424).
+  outliers:
+    k_mad: 3.0
+
+  cases:                       # each run's config is checked against these (plot_case_grid.check_run)
+    ce: {jet_contrastive: false, dropout: false}
+    ce_jc: {jet_contrastive: true, dropout: false}
+    ce_drop: {jet_contrastive: false, dropout: true}
+
+  trainings:                   # the run folders of case_grid.yaml (stages x cells), CE + JC + dropout left out
+    scratch_v1:
+      encoder: scratch
+      stages:
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/T4way_shared_20261123_170752
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/T4way_full_20261123_170747
+      cells: {ce: [t1_ce], ce_jc: [t2_ce_jc], ce_drop: [t3_ce_drop]}
+    scratch:
+      encoder: scratch
+      stages:
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_final_20261028_235642
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_scjc_stab_20261109_175800
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_dropout/outputs/D_drop_20261113_215501
+      cells: {ce: [sc], ce_jc: [scjc_clip1], ce_drop: [sc_d02]}
+    finetune:
+      encoder: finetune
+      stages:
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_final_20261028_235640
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_dropout/outputs/D_drop_20261113_215456
+      cells:
+        ce: [ft_p0s42, ft_p0s424]
+        ce_jc: [ftjc_p1s42, ftjc_p1s424]
+        ce_drop: [ft_p0s42_d02, ft_p0s424_d02]
+    frozen:
+      encoder: frozen
+      stages:
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-10_ssl-campaign/outputs/F_final_20261028_235640
+        - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_dropout/outputs/D_drop_20261113_215456
+      cells:
+        ce: [fr_p0s42, fr_p0s424]
+        ce_jc: [frjc_p1s42, frjc_p1s424]
+        ce_drop: [fr_p0s42_d02, fr_p0s424_d02]
+
+# Figures (scripts/plot_label_embeddings.py, reads label_embeddings.out_dir), on cpu-all:
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_four-way-jc-dropout/outputs/logs/plot_job_%j.log \
+#     slurm/plot_job.sh scripts/plot_label_embeddings.py:experiments/2026-11_four-way-jc-dropout/configs/label_embeddings.yaml
+# Owner, 2026-12-02: one figure per metric, a panel per embedding, titles that tell the reader what it shows.
+# Owner, 2026-12-03: models on x (names tilted, tick marks on the borders between models), within a model the five
+# flavour groups as colours, 'all' in black; one figure per kind of training.
+label_embeddings_plot:
+  out_dir: experiments/2026-11_four-way-jc-dropout/plots/label_embeddings_n65536
+  trainings: [scratch_v1, scratch, finetune, frozen]   # one figure per training and metric: <training>_<metric>.png
+  metrics: [effective_rank, uniformity]
+  shared_y: true                                 # a panel has the same y range in every training's figure
+  ylim_pad: 0.05
+  panels: [tracks_embedding, jets_embedding, aggregator]
+  cases: [ce, ce_jc, ce_drop]                    # x order
+  groups:                                        # order within a model; flavour colours as in puma (ROC plots)
+    b: {colour: '#1f77b4', marker: o}
+    c: {colour: '#ff7f0e', marker: s}
+    light: {colour: '#2ca02c', marker: '^'}
+    tau: {colour: '#9467bd', marker: D}
+    all: {colour: '#000000', marker: P}
+  group_offset: 0.15                             # x distance between the flavour columns of a model
+  jitter: 0.025                                  # x spread of the single runs around their column
+  tick_rotation: 45
+  legend_loc: outside lower center               # below the panels: above, it overlapped the title
+  border_tick_length: 10
+  run_marker: {size: 4.0, alpha: 0.35}
+  mean_marker_size: 7
+  figsize: [16.0, 6.0]
+  dpi: 150
+  fontsize: {suptitle: 12, panel: 11}
+  ink: '#333333'
+
+  texts:
+    suptitle:
+      effective_rank: "{training}: effective rank of each embedding, computed on the test jets of one flavour at a time\nbest-validation-CE checkpoint of every run, {n} jets (tracks) per flavour, mean ± std over runs (outliers left out)"
+      uniformity: "{training}: uniformity of each embedding, computed on the test jets of one flavour at a time\nbest-validation-CE checkpoint of every run, {n} jets (tracks) per flavour, mean ± std over runs (outliers left out)"
+    panel:
+      tracks_embedding: "Track embeddings\n(tracks of the jets of that flavour)"
+      jets_embedding: "Jet-feature embedding\n(jet pT, η)"
+      aggregator: "Global jet embedding\n(aggregator output, read by the classifier)"
+    ylabel:
+      effective_rank: 'Effective rank (higher = more directions used)'
+      uniformity: 'Uniformity (lower = more uniform on the sphere)'
+    group: {b: 'b-jets', c: 'c-jets', light: 'light jets', tau: 'τ-jets', all: 'All flavours'}
+    case: {ce: 'CE', ce_jc: 'CE + JC', ce_drop: 'CE + dropout'}
+    case_tick: '{case} ({kept}/{total} runs)'
+    case_tick_pretrained: '{case}, from {pretraining} ({kept}/{total} runs)'
+    pretraining: {p0: P0, p1: P1, p2: P2}
+    training:
+      scratch_v1: 'From scratch, four-way test'
+      scratch: 'From scratch'
+      finetune: 'Fine-tuned'
+      frozen: 'Frozen encoders'
