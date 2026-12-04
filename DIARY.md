@@ -297,3 +297,36 @@ warmup_frac,warmup_epochs,decay_frac}` → `optimizer.*`; `optimizer.backbone_lr
 
 **Next.** Check the first minutes and first epochs of `D_small_RC` (all tasks start; real memory and s/epoch to
 tighten `@mem` / `@est`); then small_C and normal_C stages.
+
+## 2026-12-03 — paper: draft restyled like the reference papers (v2)
+
+**Done.**
+- Read the five papers the owner put in `paper/papers/` (GN1, GN3 and scaling "Carpe Datum" ATLAS PUB notes; GN2
+  Nat. Commun.; OmniLearn) for how they present things, and rewrote the draft in that style as
+  `paper/paper_draft_v2.tex`. `paper_draft_v1.tex` is unchanged.
+  - Physics-first introduction (why flavour tagging, lifetime signatures, two-stage → GN1/GN2/GN3), related work
+    folded in, ending with four numbered questions and a section roadmap.
+  - New dataset section with a short ID summary, the GN2 labelling, and a table of the 21 input variables.
+  - A GN3-style table "this paper vs GN2"; the variants table moved to the architecture-comparison placeholder.
+  - Results open with D_b, working point and rejection; each symbol defined after its equation.
+- Independent review of v2 against v1, fact sheets and the paper texts by one agent; fixes applied (dropped hedges
+  restored, unsupported wording toned down to what the sources say, labelling copied from GN2, table layout).
+- `refs.bib`: added `CMS:2008` (CMS detector paper, verified with Crossref). 153 entries, no duplicates.
+
+**Decisions.** v2 is a separate file so the two can be compared; the owner chooses which one to continue.
+Later the same day (owner): the paper tests tabular-transformer methods on JetSet and is not an ATLAS paper. The
+detector paragraph is removed; the introduction keeps GN2 and the CMS tagger and only cites GN3; JetSet jets are
+anti-kt R = 0.4 (owner), now stated with `Cacciari:2008gp` (added to `refs.bib`, verified with Crossref).
+
+**Numbers.** v2 ≈ 7.8k words vs 5.5k in v1 (+40%), above the 6–8 page budget.
+
+**Open questions.**
+- Found by the review and already wrong in v1: the first-campaign FT/FR finals use both pretraining seeds (2 × 2 runs,
+  `factsheets/ssl_campaign.md`), not "the best pretraining seed" or "one pretraining seed". Fixed in v2 with a blue
+  note; to be checked for the dropout and protocol-v1 runs.
+- "At equal light- and τ-jet rejection" means both models pass the constraint against the reference (GN2v01 score in
+  JetSet), not that their rejections are equal; reword once the final numbers exist.
+
+**Next.** Owner reads v2. Then choose cuts for the page budget (candidates: detector paragraph, tabular-literature
+paragraph, repeated JetSet2 text). Still pending: training-jet metrics + alignment script; C claims after the
+protocol-v1 runs.
