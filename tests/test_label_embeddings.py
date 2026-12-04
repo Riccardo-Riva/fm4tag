@@ -51,7 +51,7 @@ def test_runs_skip_failed_attempts_and_carry_training_and_pretraining(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(
-        le.pcg, 'check_run', lambda run_dir, encoder, case: {'pretraining': 'p0'}
+        le.pcg, 'check_run', lambda run_dir, spec: {'pretraining': 'p0'}
     )
     for cell, name in (
         ('ft_a', 'seed_42'),

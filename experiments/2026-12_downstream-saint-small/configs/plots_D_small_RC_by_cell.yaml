@@ -1,0 +1,167 @@
+# small_RC downstream, stage D_small_RC_20261202_120200 (configs/D_small_RC.cells): one panel per kind of training,
+# without and with dropout 0.2 side by side.  The lowest validation CE of every run, and the losses and embedding
+# metrics epoch by epoch (scripts/plot_case_grid.py).  The same runs grouped by dropout:
+# plots_D_small_RC_by_dropout.yaml.
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/logs/plot_job_%j.log \
+#     slurm/plot_job.sh scripts/plot_case_grid.py:experiments/2026-12_downstream-saint-small/configs/plots_D_small_RC_by_cell.yaml
+#
+# Protocol v1: the validation CE is class-weighted, the same loss as GN2's logged validation loss (the reference).
+# 6 seeds per cell, the same in every cell; 40 epochs without dropout, 60 with.  A run not finished when plotted is
+# drawn with an open marker.  The training CE of the dropout runs is measured with dropout on.
+# No figure title or footnote (owner, 2026-11-27): the explanation goes with the figure.
+
+case_grid:
+  out_dir: experiments/2026-12_downstream-saint-small/plots/D_small_RC/by_cell
+  epoch_offset: 1                    # epochs counted from 1
+
+  columns:                           # panel key -> metrics.csv column; val_ce also picks each run's best epoch
+    train_ce: train/head/loss_ce_epoch
+    val_ce: val/head/loss_ce
+    val_ce_zoom: val/head/loss_ce
+    tracks_erank: val/tracks_embedding/effective_rank
+    jets_erank: val/jets_embedding/effective_rank
+    agg_erank: val/aggregator/effective_rank
+    tracks_uniformity: val/tracks_embedding/uniformity
+    jets_uniformity: val/jets_embedding/uniformity
+    agg_uniformity: val/aggregator/uniformity
+
+  cases:                             # x order of the summary panels and legend order
+    nodrop: {jet_contrastive: false, dropout: false, colour: '#2a78d6'}
+    drop: {jet_contrastive: false, dropout: true, colour: '#1baf7a'}
+
+  trainings:
+    sc:
+      encoder: scratch
+      pretraining: none
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [sc], drop: [sc_d02]}
+    ft_p0:
+      encoder: finetune
+      pretraining: p0
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [ft_p0], drop: [ft_p0_d02]}
+    ft_p1:
+      encoder: finetune
+      pretraining: p1
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [ft_p1], drop: [ft_p1_d02]}
+    ft_p2:
+      encoder: finetune
+      pretraining: p2
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [ft_p2], drop: [ft_p2_d02]}
+    fr_p0:
+      encoder: frozen
+      pretraining: p0
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [fr_p0], drop: [fr_p0_d02]}
+    fr_p1:
+      encoder: frozen
+      pretraining: p1
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [fr_p1], drop: [fr_p1_d02]}
+    fr_p2:
+      encoder: frozen
+      pretraining: p2
+      runs: 6
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells: {nodrop: [fr_p2], drop: [fr_p2_d02]}
+
+  summary_figures:                   # one panel per training in `trainings`
+    best_val_ce:
+      filename: best_val_ce.png
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+      ylim: [0.60, 0.77]
+    best_val_ce_zoom:
+      filename: best_val_ce_zoom.png
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+      ylim: [0.603, 0.672]
+  runs_offset: 0.0                   # x of the single runs (spread by `jitter`) and of the mean, around each case
+  jitter: 0.04
+  mean_offset: 0.0
+  run_marker: {size: 3.5, alpha: 0.35}   # the single runs, kept faint
+
+  epoch_figures:                     # per training: <training>_<name>.png, panels filled row by row
+    losses_aggregator:
+      layout: [2, 2]
+      figsize: [12.0, 8.5]
+      panels: [train_ce, val_ce, agg_erank, agg_uniformity]
+    embeddings:
+      layout: [2, 3]
+      figsize: [15.0, 8.0]
+      panels: [tracks_erank, jets_erank, agg_erank, tracks_uniformity, jets_uniformity, agg_uniformity]
+    val_ce_zoom:
+      layout: [1, 1]
+      figsize: [9.0, 6.0]
+      panels: [val_ce_zoom]
+  reference:                         # GN2 on the same data (salt run_20261106_092332, CE only, 8 seeds), from its logs
+    metrics_glob: /storage3/DSIP/rriva/research/salt-ririva/slurm/scratch_lambda_scan/output/run_20261106_092332/scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none/seed_*/*/version_*/metrics.csv
+    column: val/jets_classification_loss   # class-weighted CE, the same loss as protocol v1's val/head/loss_ce
+    trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+    panel: [val_ce, val_ce_zoom]     # epoch panels that get the level
+    colour: '#555555'
+    linestyle: '--'
+    band_alpha: 0.15                 # the ± std band
+  panel_ylim:                        # panel key -> y range (others: automatic)
+    train_ce: [0.40, 1.00]
+    val_ce: [0.60, 1.05]
+    val_ce_zoom: [0.605, 0.70]
+  linewidth: 1.0
+  alpha: 0.75
+  ink: '#333333'
+  best_marker: {marker: '*', size: 9, edge: white, edge_width: 0.5}
+
+  # ---- ALL the wording of the figures lives here (no titles, no footnotes) -------------------------------------
+  texts:
+    case:                            # summary x tick labels; epoch legends (line breaks become spaces)
+      nodrop: 'No dropout'
+      drop: 'Dropout 0.2'
+    case_pretrained: "{case}"        # the pretraining is in the panel title
+    pretraining: {p0: 'from P0', p1: 'from P1', p2: 'from P2'}
+    training:                        # summary panel titles
+      sc: 'From scratch'
+      ft_p0: 'Fine-tuned from P0'
+      ft_p1: 'Fine-tuned from P1'
+      ft_p2: 'Fine-tuned from P2'
+      fr_p0: 'Frozen, from P0'
+      fr_p1: 'Frozen, from P1'
+      fr_p2: 'Frozen, from P2'
+    summary:
+      ylabel: 'Lowest validation cross-entropy'
+      mean: "{mean:.4f}\n± {std:.4f}"  # printed at the bottom of each case; {mean}, {std}
+      run: 'One run'
+      run_stopped: 'One run, not finished'
+      mean_std: 'Mean ± std'
+      off_scale: 'Mean above the range'
+    reference: 'GN2 (mean ± std)'
+    xlabel: 'Epoch'
+    best_epoch: 'Epoch of lowest validation CE'
+    panel:
+      train_ce: 'Training CE (epoch mean)'
+      val_ce: 'Validation CE'
+      val_ce_zoom: 'Validation CE'
+      tracks_erank: 'Track embeddings'
+      jets_erank: 'Jet-feature embedding'
+      agg_erank: 'Global jet embedding'
+      tracks_uniformity: 'Track embeddings'
+      jets_uniformity: 'Jet-feature embedding'
+      agg_uniformity: 'Global jet embedding'
+    ylabel:
+      train_ce: 'Cross-entropy'
+      val_ce: 'Cross-entropy'
+      val_ce_zoom: 'Cross-entropy'
+      tracks_erank: 'Effective rank'
+      jets_erank: 'Effective rank'
+      agg_erank: 'Effective rank'
+      tracks_uniformity: 'Uniformity'
+      jets_uniformity: 'Uniformity'
+      agg_uniformity: 'Uniformity'

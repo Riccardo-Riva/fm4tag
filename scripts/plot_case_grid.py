@@ -1,12 +1,13 @@
-"""Four cases (CE, CE + JC, CE + dropout, CE + JC + dropout) in each kind of training: the lowest validation CE of
-every run, and the losses and embedding metrics epoch by epoch.
+"""Cases side by side in each group of runs ("training"), e.g. CE, CE + JC, CE + dropout, CE + JC + dropout in each
+kind of training: the lowest validation CE of every run, and the losses and embedding metrics epoch by epoch.
 
-``case_grid.trainings`` lists, per kind of training, the run cells of each case (``cells``: case -> cell names; every
+``case_grid.trainings`` lists, per training, the run cells of each case (``cells``: case -> cell names; every
 ``<stage>/<cell>/seed_*`` is one run).  Each run's own ``.hydra`` config is checked against where it is listed: its
-encoder (``plot_arm_epochs.classify``: scratch / finetune / frozen), its jet-contrastive weight (> 0 exactly in the
-JC cases) and its aggregator feed-forward dropout (> 0 exactly in the dropout cases); every case must have ``runs``
-runs.  A run without a ``completed`` ``run_info.yaml`` was stopped before its last epoch: it is kept, and drawn with
-an open marker in the summary figures.
+encoder (``plot_arm_epochs.classify``: scratch / finetune / frozen), whether its jet-contrastive weight and its
+aggregator feed-forward dropout are > 0, and optionally its pretraining (p0 / p1 / p2 / none).  Each of these is set
+either by the training or by the case (never both); every case must have ``runs`` runs.  A run without a
+``completed`` ``run_info.yaml`` was stopped before its last epoch, or is still running: it is kept, and drawn with an
+open marker in the summary figures.
 
 Figures (every word comes from ``case_grid.texts``; a missing key is an error):
 
@@ -20,7 +21,8 @@ plus ``runs.csv`` (one row per run) and ``cases.csv`` (n, mean, std, min, max of
 
 ``reference`` (optional) draws a reference model's level, read from its own logs: the mean ± sample std of the lowest
 ``column`` value of every ``metrics.csv`` matching ``metrics_glob``, as a line and a band in the summary panels and the
-``panel`` epoch panel of the ``trainings`` it is listed for (those whose CE is computed the same way).
+``panel`` epoch panel(s) (a key or a list) of the ``trainings`` it is listed for (those whose CE is computed the
+same way).  ``legend_ncol`` (optional) sets the legend's columns (default: all entries on one row).
 
 Usage::
 
@@ -50,16 +52,40 @@ import plot_arm_epochs as pae  # noqa: E402 -- run config, arm metadata, star st
 import plot_val_curves as pvc  # noqa: E402 -- metric readers
 
 
-def check_run(run_dir: Path, encoder: str, case: dict) -> dict:
-    """Metadata of one run; raises if its config disagrees with the training and case it is listed under."""
+REQUIRED = ('encoder', 'jet_contrastive', 'dropout')
+OPTIONAL = ('pretraining',)  # p0 / p1 / p2 / none; not checked when not given
+
+
+def expected(tc: dict, case: dict) -> dict:
+    """What a run listed under this training and case must be: each key set by the training or by the case."""
+    keys = REQUIRED + OPTIONAL
+    both = {k for k in keys if k in tc and k in case}
+    if both:
+        raise ValueError(f'{sorted(both)}: set by both the training and the case')
+    spec = {k: tc[k] for k in keys if k in tc} | {k: case[k] for k in keys if k in case}
+    missing = set(REQUIRED) - spec.keys()
+    if missing:
+        raise ValueError(f'{sorted(missing)}: set by neither the training nor the case')
+    return spec
+
+
+def check_run(run_dir: Path, spec: dict) -> dict:
+    """Metadata of one run; raises if its config disagrees with ``spec`` (from :func:`expected`)."""
     meta = pae.classify(run_dir)
     dropout = float(pae.run_config(run_dir).aggregator.ff_dropout)
-    found = (meta['encoder'], meta['jet_contrastive'] > 0, dropout > 0)
-    wanted = (encoder, bool(case['jet_contrastive']), bool(case['dropout']))
+    found = {
+        'encoder': meta['encoder'],
+        'jet_contrastive': meta['jet_contrastive'] > 0,
+        'dropout': dropout > 0,
+        'pretraining': meta['pretraining'] or 'none',
+    }
+    wanted = {
+        k: bool(v) if k in ('jet_contrastive', 'dropout') else v
+        for k, v in spec.items()
+    }
+    found = {k: found[k] for k in wanted}
     if found != wanted:
-        raise ValueError(
-            f'{run_dir}: its config gives (encoder, JC, dropout) = {found}, listed as {wanted}'
-        )
+        raise ValueError(f'{run_dir}: its config gives {found}, listed as {wanted}')
     return meta
 
 
@@ -79,8 +105,9 @@ def load_runs(gc: dict) -> pd.DataFrame:
                 raise ValueError(
                     f'{training} / {case}: {len(run_dirs)} runs, expected {tc["runs"]}'
                 )
+            spec = expected(tc, gc['cases'][case])
             for run_dir in run_dirs:
-                meta = check_run(run_dir, tc['encoder'], gc['cases'][case])
+                meta = check_run(run_dir, spec)
                 info_file = run_dir / 'run_info.yaml'
                 info = (
                     yaml.safe_load(info_file.read_text())
@@ -289,7 +316,7 @@ def plot_summary(runs: pd.DataFrame, gc: dict, name: str, ref, out_path: Path) -
         )
     if any_ref:
         handles.append(reference_handle(gc))
-    finish(fig, handles, out_path)
+    finish(fig, handles, out_path, gc.get('legend_ncol'))
 
 
 def plot_epochs(
@@ -326,9 +353,16 @@ def plot_epochs(
                     **pae.star_style(colour, gc['best_marker']),
                 )
     rc = gc.get('reference') or {}
-    with_ref = bool(ref) and training in rc['trainings'] and rc['panel'] in ec['panels']
+    ref_panels = set(
+        rc['panel'] if isinstance(rc.get('panel'), list) else [rc.get('panel')]
+    )
+    with_ref = (
+        bool(ref)
+        and training in rc['trainings']
+        and bool(ref_panels & set(ec['panels']))
+    )
     for ax, key in zip(flat, ec['panels']):
-        if with_ref and key == gc['reference']['panel']:
+        if with_ref and key in ref_panels:
             draw_reference(ax, ref, gc['reference'])
         ax.set_title(texts['panel'][key], fontsize=10)
         ax.set_ylabel(texts['ylabel'][key])
@@ -359,17 +393,17 @@ def plot_epochs(
     )
     if with_ref:
         handles.append(reference_handle(gc))
-    finish(fig, handles, out_path)
+    finish(fig, handles, out_path, gc.get('legend_ncol'))
 
 
-def finish(fig, handles: list[Line2D], out_path: Path) -> None:
+def finish(fig, handles: list[Line2D], out_path: Path, ncol: int | None = None) -> None:
     """Legend under the panels, save.  No figure title or footnote: the explanation goes with the figure, not in it."""
     fig.tight_layout()
     fig.legend(
         handles=handles,
         loc='upper center',
         bbox_to_anchor=(0.5, 0.0),
-        ncol=len(handles),
+        ncol=ncol or len(handles),
         frameon=False,
         fontsize=9,
     )

@@ -60,7 +60,7 @@ def find_runs(trainings: dict, cases: dict) -> pd.DataFrame:
                         seed = run_dir.name.removeprefix('seed_')
                         if not seed.isdigit():  # e.g. seed_424_OOM_<date>: a failed attempt, re-run as seed_<s>
                             continue
-                        meta = pcg.check_run(run_dir, tc['encoder'], cases[case])
+                        meta = pcg.check_run(run_dir, pcg.expected(tc, cases[case]))
                         rows.append({'run': f'{training}_{cell}_s{seed}', 'training': training, 'case': case,
                                      'cell': cell, 'seed': int(seed), 'pretraining': meta['pretraining'] or '',
                                      'run_dir': run_dir})  # fmt: skip
