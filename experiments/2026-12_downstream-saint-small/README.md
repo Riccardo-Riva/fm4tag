@@ -1,9 +1,11 @@
 # Downstream training of small_RC, small_C and normal_C: from scratch, fine-tuned, frozen (2026-12-02 →)
 
-**Status (2026-12-03 09:35):** small_RC (stage `D_small_RC_20261202_120200`, packs 7979179–89) running: 38 of 84
-runs done (every no-dropout cell except 4 `ft_p2` seeds at epoch 32), 36 running, 10 waiting (`ft_p2_d02` 4,
-`fr_p2_d02` 6); no failure. Pack 7979183 found another job on its GPU, waited 30 min and requeued itself (pending, no
-task claimed). small_C and normal_C later.
+**Status (2026-12-09):** small_RC (stage `D_small_RC_20261202_120200`): 84 of 84 runs done; its test rejections
+(job 8284685) pending. small_C (`D_small_C_20261204_112700`) 32 of 84 and the controls
+(`D_small_RC_rnd_20261204_112705`) 16 of 30 done: the other 66 failed on 2026-12-05/06 with `OSError: [Errno 122]
+Disk quota exceeded` (the home quota, filled by wandb's local copies of the uploaded checkpoints), 55 of them before
+the lr decay. All 66 rerun from scratch (owner, 2026-12-09): old run folders moved to each stage's
+`superseded_quota_20261206/`, packs 8284914–21 (small_C, 7) and 8284922–23 (controls, 2). normal_C later.
 
 ## Question
 Does the contrastive pretraining of `2026-11_pretrain-saint-small` (P0 / P1 / P2) help the downstream tagger, fine-tuned
@@ -32,6 +34,13 @@ width 256, projection 128 + LayerNorm, mean pool) and head (128 → 64 → 32). 
 - **Pretraining checkpoints:** one seed per pretraining type, the one with the lowest pretraining validation loss
   (rule of 2026-11-23), `last.ckpt` of `P_small_RC_20261126_123135`, which is also its best epoch (40):
   P0 seed 42 (5.4732), P1 seed 424 (5.7716), P2 seed 424 (0.2428; seed 42424: 0.2429).
+  small_C, same rule, `P_small_C_20261126_231531` (last = best epoch for all three): P0 seed 42 (5.8463), P1 seed
+  42424 (6.1589), P2 seed 424 (0.2797; seed 42: 0.2800).
+- **Untrained-weights controls** (small_RC, `configs/D_small_RC_rnd.cells`): `ft_rnd_enc`, `ft_rnd_all`, `fr_rnd` and
+  the first two with dropout, the same as `ft_p0`, `ft_p1`, `fr_p0` (and `_d02`) but loading a checkpoint of weights
+  that were never trained (`slurm/untrained_ckpt.sh`, checked by `diagnostics/check_untrained_ckpt.py`). They test
+  whether the ft / fr results come from the pretrained weights or from how the loaded parts are trained (lr 1e-4,
+  held at 0 for epochs 1–2).
 - **Protocol v1** (as `2026-11_four-way-jc-dropout`): CE only, **class-weighted** (b 1.5, c 1.5, light 1.0, τ 4.0, as
   GN2, so the GN2 same-data runs are a valid reference); batch 12800; AdamW lr 1e-3, pretrained parts lr / 10;
   gradient-norm clipping 1.0; no early stopping, best-validation-CE checkpoint; WSD with a 4-epoch warmup and linear
@@ -49,11 +58,15 @@ width 256, projection 128 + LayerNorm, mean pool) and head (128 → 64 → 32). 
 | Stage | What |
 |---|---|
 | `D_small_RC_20261202_120200` | `configs/D_small_RC.cells`, `CONFIG=saint_small_RC`, 14 cells × 6 seeds = 84 runs, packs 7979179–89 (10 × 2 GPUs), 2 runs per card (launch command in the cells header) |
+| `D_small_C_20261204_112700` | `configs/D_small_C.cells`, `CONFIG=saint_small_C`: the same 14 cells (60-epoch dropout cells first), small_C's checkpoints, 84 runs, packs 8145396–400 (5 × 2 GPUs); 52 failed runs rerun in packs 8284914–21 |
+| `D_small_RC_rnd_20261204_112705` | `configs/D_small_RC_rnd.cells`, `CONFIG=saint_small_RC`, 5 cells × 6 seeds = 30 runs, packs 8145401–04 (4 × 2 GPUs); 14 failed runs rerun in packs 8284922–23 |
 
 Before launch: every cell composed with `saint_small_RC` (resolved epochs, `stable.ckpt` epoch, lr, backbone lr,
 schedule, clipping, class weights, freezing, early stopping off, checkpoint monitor, which parts load from which
 pretraining); `scripts/check_cell_dropout.py`: every dropout 0.2 in the `_d02` cells (16 encoder, 8 aggregator, 3 head),
-0 elsewhere.
+0 elsewhere. Before the 2026-12-04 stages, the same for small_C (8 encoder dropouts: no row steps) and the controls;
+recipes identical to small_RC's apart from the checkpoints; each checkpoint loaded into its model with warnings as
+errors (encoders exact, P1 / P2 aggregator loaded).
 
 Packing: `@mem` 20 GiB (bound: normal_RC's downstream peak at batch 12800 in the four-way test, 18.3–20 GiB; small_RC
 needed about half of normal_RC's memory in pretraining); `@est` 4250 s/epoch (bound: normal_RC's CE shared on an L40S,
@@ -67,15 +80,25 @@ walltime has room), to be used for the small_C and normal_C stages.
 ## Results
 Pending.
 
+Test rejections (owner's choices 2026-12-04, `configs/test_metrics_D_small_RC.yaml`): light / c / tau rejection on
+test of all 84 runs at WP 70 / 77 / 85, each run at its best epoch, against GN2 trained on the same data (salt
+run_20261106_092332, 8 seeds, each seed's best checkpoint scored by salt's own test step: `slurm/gn2_scores.sh`).
+Two versions: every model at GN2's fractions (f_c 0.2, f_tau 0.01), and each run's own (f_c, f_tau) chosen on
+validation at WP 77 (maximal c-rejection with light and tau rejection >= GN2's mean there), used at all three WPs.
+One 2-GPU job, `slurm/test_metrics_job.sh` (inference, GN2 scores, metrics, then the plots of both
+`plots_D_small_RC_*.yaml`, whose `c_rej_*` figures read `outputs/test_metrics/D_small_RC/per_run.csv`).
+
 ## Folder layout
 | Folder | Content | In git |
 |---|---|---|
 | `configs/` | cells files (one per stage) and the YAML configs of the plot / analysis scripts | yes |
-| `slurm/` | (none specific; uses `slurm/ssl_pack.sh`) | yes |
-| `outputs/` | stage folders, logs | no |
+| `slurm/` | `untrained_ckpt.sh` (the controls' checkpoint), `gn2_scores.sh` (GN2's salt test outputs), `test_metrics_job.sh` (test rejections + plots); the stages use `slurm/ssl_pack.sh` | yes |
+| `diagnostics/` | `check_untrained_ckpt.py` | yes |
+| `outputs/` | stage folders, logs, `gn2_scores/` (GN2 checkpoints copied from the salt run and their predictions), `test_metrics/` (inference cache, per_run.csv, per_arm.csv) | no |
 | `plots/` | every figure and metric table of the experiment | no |
 
 ## Related experiments
-- `2026-11_pretrain-saint-small`: the P0 / P1 / P2 checkpoints (stage `P_small_RC_20261126_123135`).
+- `2026-11_pretrain-saint-small`: the P0 / P1 / P2 checkpoints (stages `P_small_RC_20261126_123135`,
+  `P_small_C_20261126_231531`).
 - `2026-11_four-way-jc-dropout`: protocol v1 and the dropout setting, on normal_RC from scratch.
 - GN2 on the same data: salt `run_20261106_092332` (class-weighted val CE 0.6146 ± 0.0006, 8 seeds).
