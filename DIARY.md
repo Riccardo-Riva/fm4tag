@@ -374,3 +374,60 @@ and a smaller RC model; the paper figures are to be redesigned for publication (
 
 **Next.** Owner reads v3 and picks the figures; then plot scripts (texts in YAML, cpu-all jobs) after go-on.
 
+## 2026-12-04 → 12-09 — small_C downstream, test c-rejection vs GN2 (prepared), runs lost to the home quota
+
+**Done.**
+- Six commits of the pending work, one per task (owner's request); `paper/papers/` left out (owner to decide).
+- Launched at git fd05b36 on 12-04: `D_small_C_20261204_112700` (the 14 D_small_RC cells on saint_small_C, 84 runs,
+  packs 8145396–400) and `D_small_RC_rnd_20261204_112705` (the 30 untrained-weights controls, packs 8145401–04). All
+  workers had exited by 12-06 16:40; `D_small_RC_20261202_120200` finished with 84 / 84 completed.
+- Mean ± standard-error version of every epoch figure (`epoch_mean` → `*_mean.png`, `scripts/case_grid_epochs.py`).
+- Test c-rejection against GN2 trained on our data, prepared but not run (needs one 2-GPU job):
+  `scripts/arm_test_metrics.py` reads the reference as one model per seed from salt's prediction files (each checked
+  row by row against the split; floors = mean over the GN2 seeds); `slurm/gn2_scores.sh` (salt test of each seed's
+  best checkpoint, copied into `outputs/gn2_scores/`); `slurm/test_metrics_job.sh`; `configs/test_metrics_D_small_RC.yaml`;
+  six summary figures per plot config (c-rej at WP 70 / 77 / 85, fractions (0.2, 0.01) and per-run optimised at WP 77
+  on val; runs with no feasible pair as crosses). New tests `test_arm_test_metrics_reference.py`,
+  `test_case_grid_summary.py`; 27 passed, ruff clean. salt CLI checked on CPU (job 8146728, seed 42, 3000 val jets):
+  GN2's four probability columns written under `outputs/gn2_scores_check/`, nothing written into the salt run.
+- Label-embedding metrics + plots of the 14 small_RC models (jobs 8146704 / 05); outliers excluded by the MAD rule:
+  sc s4242, sc s4242424, fr_p0_d02 s424242.
+- Overview decks `slides/overview.pptx` and `slides/overview_google_16x9.pptx` (pretraining techniques, the 7
+  downstream trainings (+ dropout), the four models).
+
+**Failure.** 66 runs ended `failed` with `OSError: [Errno 122] Disk quota exceeded` (12-05 22:31 → 12-06 16:38): the
+home quota. `logger.wandb.log_model: true` uploads checkpoints, and with the `stable_checkpoint` callback (save_top_k
+-1) Lightning uploads at each of its saves, i.e. at the end of the constant-lr phase; wandb keeps a copy of every
+upload in `~/.cache/wandb` (115 GB on 12-09) and stages in `~/.local/share/wandb` (18 GB); home total 181 GB.
+- 11 had trained to the last epoch, only the final upload failed: small_C sc ×2, fr_p2_d02 ×2; rnd fr_rnd ×3,
+  ft_rnd_all_d02 ×4. Their `run_info.yaml` says failed, so run selection skips them.
+- 55 stopped at the end of the constant phase (epoch 32 of 40 / 48 of 60), before the lr decay: small_C ft_p0, ft_p1,
+  ft_p2, fr_p0, fr_p1, fr_p2 (6 each), ft_p2_d02 ×6, fr_p2_d02 ×4, fr_p1_d02 ×2; rnd fr_rnd ×3, ft_rnd_all ×4. Each
+  has `stable.ckpt` and `last.ckpt` at that epoch.
+
+**Numbers** (best val CE, mean ± std over the runs that reached the last epoch, n = 6 unless given).
+- small_C: SC 0.6198 ± 0.0011; SC + dropout 0.6225 ± 0.0064; FT←P0 + dropout 0.6168 ± 0.0006; FT←P1 + dropout
+  0.6255 ± 0.0007; FR←P0 + dropout 0.6582 ± 0.0005; FR←P1 + dropout 0.7012 ± 0.0024 (n = 4).
+- small_RC controls vs D_small_RC: untrained encoders, fine-tuned (ft_rnd_enc) 0.6188 ± 0.0007 vs FT←P0 0.6473 ±
+  0.0011 and SC 0.6230 ± 0.0057; with dropout 0.6270 ± 0.0029 vs FT←P0 + dropout 0.6125 ± 0.0004. Without dropout
+  the P0 weights do worse than untrained weights trained the same way; with dropout they do better.
+  ft_rnd_all + dropout 0.7048 ± 0.0073.
+
+**Decisions (owner, 12-09).**
+- The owner cleared the home cache (home 9.9 GB after). `log_model` unchanged.
+- All 66 failed runs rerun from scratch, not resumed: a resumed fit logs to a new `version_1` (the CSV logger deletes
+  an existing `metrics.csv` in its folder), and the readers (`plot_val_curves.find_metrics`, the best-checkpoint
+  lookup) take only the newest version; the 11 full-length ones too. Old run folders moved to each stage's
+  `superseded_quota_20261206/` (not deleted); packs 8284914–21 (small_C, 7) and 8284922–23 (controls, 2).
+- Test c-rejection of D_small_RC submitted first: job 8284685 (84 runs selected, 14 arms × 6).
+- Pending work committed by Claude at the owner's request (local, not pushed).
+
+**Open questions.**
+- "GN2's fractions" use f_τ = 0.01. The GN2 paper (arXiv:2505.19689v2, p. 5) sets f_c = 0.2, f_τ = 0.05 for D_b and
+  f_b = 0.3, f_τ = 0.01 for D_c; ATL-PHYS-PUB-2026-001 uses f_c = 0.2, f_τ = 0.1. A change needs only the CPU
+  `--metrics` step and the plots (the inference cache stays).
+- wandb's checkpoint copies will grow in `~/.cache/wandb` again (66 reruns).
+- `scripts/arm_test_metrics.py` is 368 lines (over ~300).
+
+**Next.** c-rejection plots of D_small_RC (job 8284685) → the reruns (~1–1.5 days) → same plots and test metrics for
+small_C and the controls.
