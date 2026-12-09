@@ -1,0 +1,65 @@
+# small_RC downstream, stage D_small_RC_20261202_120200 (configs/D_small_RC.cells): light / c / tau rejection on TEST
+# of all 84 runs (14 cells x 6 seeds), each at its best epoch (scripts/arm_test_metrics.py).  Run by
+# slurm/test_metrics_job.sh (2 GPUs: inference of the runs + salt test of GN2, then metrics and the plots).
+#
+# Owner's choices (2026-12-04):
+# - reference = GN2 trained on the same data (salt run_20261106_092332, CE only, 8 seeds), each seed's best checkpoint
+#   (lowest val_loss) scored by salt's own test step (slurm/gn2_scores.sh); the GN2 level in the plots is the mean
+#   ± std over its 8 seeds, all at GN2's fractions
+# - nominal = every model at GN2's fractions, f_c 0.2 and f_tau 0.01
+# - optimal = each run's own (f_c, f_tau), chosen on VALIDATION at WP 77: maximal c-rejection with light and tau
+#   rejection >= GN2's mean there; that one pair is then used at all three working points (one tagger per run)
+
+arm_test_metrics:
+  out_dir: experiments/2026-12_downstream-saint-small/outputs/test_metrics/D_small_RC
+  stages:
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200
+  runs_per_arm: 6
+  epoch_offset: 1
+  ce: {val_metric: val/head/loss_ce}       # picks each run's best epoch (and its checkpoint)
+  arms:                                    # one per cell; the run's own config must agree
+    sc: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [sc]}
+    ft_p0: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0]}
+    ft_p1: {encoder: finetune, pretraining: p1, jet_contrastive: 0.0, cells: [ft_p1]}
+    ft_p2: {encoder: finetune, pretraining: p2, jet_contrastive: 0.0, cells: [ft_p2]}
+    fr_p0: {encoder: frozen, pretraining: p0, jet_contrastive: 0.0, cells: [fr_p0]}
+    fr_p1: {encoder: frozen, pretraining: p1, jet_contrastive: 0.0, cells: [fr_p1]}
+    fr_p2: {encoder: frozen, pretraining: p2, jet_contrastive: 0.0, cells: [fr_p2]}
+    sc_d02: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [sc_d02]}
+    ft_p0_d02: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0_d02]}
+    ft_p1_d02: {encoder: finetune, pretraining: p1, jet_contrastive: 0.0, cells: [ft_p1_d02]}
+    ft_p2_d02: {encoder: finetune, pretraining: p2, jet_contrastive: 0.0, cells: [ft_p2_d02]}
+    fr_p0_d02: {encoder: frozen, pretraining: p0, jet_contrastive: 0.0, cells: [fr_p0_d02]}
+    fr_p1_d02: {encoder: frozen, pretraining: p1, jet_contrastive: 0.0, cells: [fr_p1_d02]}
+    fr_p2_d02: {encoder: frozen, pretraining: p2, jet_contrastive: 0.0, cells: [fr_p2_d02]}
+
+  val_file: /storage3/DSIP/rriva/datasets/transforming-jet-flavor/data_parallel_preprocess_251112_152051/val/output/pp_output_val.h5
+  test_file: /storage3/DSIP/rriva/datasets/transforming-jet-flavor/data_parallel_preprocess_251112_152051/test/output/pp_output_test.h5
+  cuts:                                    # pt in MeV, as in the SSL campaign
+    - [pt, '>', 20000]
+    - [pt, '<', 250000]
+    - [eta, '>', -2.5]
+    - [eta, '<', 2.5]
+
+  reference:
+    label: GN2
+    probs:                                 # columns of salt's prediction files
+      b: scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none_pb
+      c: scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none_pc
+      u: scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none_pu
+      tau: scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none_ptau
+    predictions:                           # one file per seed and split, written by slurm/gn2_scores.sh
+      val: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/gn2_scores/seed_*/*__test_pp_output_val.h5
+      test: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/gn2_scores/seed_*/*__test_pp_output_test.h5
+    fractions: {c: 0.2, tau: 0.01}
+
+  nominal_fractions: {c: 0.2, tau: 0.01}
+  working_points: [0.70, 0.77, 0.85]
+
+  # Per-run (f_c, f_tau) on val: max c-rejection at working_point with light and tau rejection >= floor_frac x GN2's
+  # mean; grid f_c in [0, fc_max) x f_tau in [0, ftau_max) at `step`.  An optimum on the box edge is flagged in
+  # per_run.csv (grid_edge); a run with no pair meeting both floors gets feasible False (and the closest pair).
+  search: {working_point: 0.77, floor_frac: 1.0, step: 0.002, fc_max: 0.15, ftau_max: 0.12}
+
+  # bf16 autocast as in training; batch a multiple of chunk_size 512.
+  inference: {batch_size: 28672, num_workers: 8, precision: bf16}

@@ -15,17 +15,25 @@ Two steps, so that the GPU part can be split over cards:
 
 ``--infer`` caches val and test class probabilities under <out_dir>/cache (roc_comparison's cache: keyed by
 checkpoint, file and precision).  ``--metrics`` reads only those caches and writes per_run.csv (one row per run,
-plus the reference tagger) and per_arm.csv (mean, sample std, min, max per arm) to <out_dir>.
+plus one per reference model) and per_arm.csv (mean, sample std, min, max per arm) to <out_dir>.
+
+The reference tagger is either one set of score columns of the val and test files (``reference.probs``, e.g. a
+production tagger), or several trained models whose scores are salt test outputs (``reference.predictions``: one
+file per ``seed_<n>`` directory and split, with the ``probs`` columns).  With several models the floors are
+floor_frac x their MEAN validation rejections.  The reference keeps its own fractions in both the nominal and the
+optimal columns.
 """
 
 from __future__ import annotations
 
 import argparse
+import glob
 import re
 import sys
 from pathlib import Path
 
 import h5py
+import hdf5plugin  # noqa: F401 -- registers the LZ4 filter of salt's prediction files
 import numpy as np
 import pandas as pd
 import torch
@@ -88,18 +96,15 @@ def cached_split_probs(
 
 
 class Split:
-    """Truth, cut mask and flavour masks of one file, plus the reference tagger's scores."""
+    """Truth, cut mask and flavour masks of one file."""
 
     def __init__(self, path: Path, ac: dict):
-        ref = ac['reference']
-        self.jets = rc.read_jets(path, list(ref['probs'].values()))
+        self.path = path
+        self.jets = rc.read_jets(path, [])
         self.mask = rc.cut_mask(self.jets, ac['cuts'])
         truth = self.jets['HadronConeExclTruthLabelID']
         self.label = np.array([CLASS_INDEX[t] for t in truth])
         self.masks = {f: truth[self.mask] == rc.TRUTH_ID[f] for f in rc.FLAVOURS}
-        self.ref_probs = {
-            f: self.jets[col][self.mask] for f, col in ref['probs'].items()
-        }
 
     def flavour_probs(self, probs: np.ndarray) -> dict[str, np.ndarray]:
         return {f: probs[self.mask, i] for i, f in enumerate(rc.FLAVOURS)}
@@ -116,6 +121,62 @@ class Split:
             for wp in wps
             for bkg in BACKGROUNDS
         }
+
+
+def reference_scores(ref: dict, split: str, s: Split) -> dict:
+    """The reference tagger's class probabilities on one split after the cuts, one entry per model.
+
+    Args:
+        ref: ``reference`` block of the config; ``probs`` maps flavour -> score column.
+        split: ``val`` or ``test``; the key of ``ref['predictions']`` to read.
+        s: the split's file, truth and cut mask.
+
+    Returns:
+        Model key -> flavour -> probabilities of the jets passing the cuts.  The key is the seed of the salt run
+        (from its ``seed_<n>`` directory), or None for score columns of the split's own file.
+
+    Raises:
+        FileNotFoundError: no prediction file matches the split's pattern.
+        ValueError: a prediction file outside a ``seed_<n>`` directory, two in one directory, or one whose rows
+            are not the split file's (compared through the truth label, row by row).
+    """
+    if 'predictions' not in ref:
+        jets = rc.read_jets(s.path, list(ref['probs'].values()))
+        return {None: {f: jets[col][s.mask] for f, col in ref['probs'].items()}}
+    pattern = ref['predictions'][split]
+    files = sorted(glob.glob(pattern))
+    if not files:
+        raise FileNotFoundError(f'reference: no {split} prediction matches {pattern}')
+    out = {}
+    for path in files:
+        match = re.fullmatch(r'seed_(\d+)', Path(path).parent.name)
+        if match is None:
+            raise ValueError(f'{path}: not in a seed_<n> directory')
+        seed = int(match.group(1))
+        if seed in out:
+            raise ValueError(f'reference: two {split} predictions for seed {seed}')
+        with h5py.File(path, 'r') as f:
+            jets = f['jets']
+            truth = jets['HadronConeExclTruthLabelID'][:]
+            probs = {fl: jets[col][:] for fl, col in ref['probs'].items()}
+        # salt's test step must have kept every row in file order, or the cut mask would select other jets
+        if not np.array_equal(truth, s.jets['HadronConeExclTruthLabelID']):
+            raise ValueError(f'{path}: its rows are not those of {s.path}')
+        out[seed] = {fl: p[s.mask] for fl, p in probs.items()}
+    return out
+
+
+def floors(val: Split, ref_val: dict, fractions: dict, sc: dict) -> dict[str, float]:
+    """Light and tau floors of the fraction search: floor_frac x the reference models' MEAN validation rejection
+    at the search working point, each model at the reference's own ``fractions``."""
+    wp = float(sc['working_point'])
+    mean = pd.DataFrame(
+        [val.rejections(p, fractions, [wp]) for p in ref_val.values()]
+    ).mean()
+    return {
+        b: float(sc['floor_frac']) * float(mean[f'{b}_rej@{wp:g}'])
+        for b in ('u', 'tau')
+    }
 
 
 def optimum(val: Split, probs: dict, floor: dict, sc: dict, workers: int) -> dict:
@@ -167,32 +228,31 @@ def metrics(ac: dict, runs: pd.DataFrame, workers: int) -> None:
     wps, sc = [float(w) for w in ac['working_points']], ac['search']
     val, test = Split(Path(ac['val_file']), ac), Split(Path(ac['test_file']), ac)
     ref = ac['reference']
-    ref_val = val.rejections(
-        val.ref_probs, ref['fractions'], [float(sc['working_point'])]
-    )
-    floor = {
-        b: float(sc['floor_frac']) * ref_val[f'{b}_rej@{float(sc["working_point"]):g}']
-        for b in ('u', 'tau')
-    }
+    ref_val = reference_scores(ref, 'val', val)
+    ref_test = reference_scores(ref, 'test', test)
+    if ref_val.keys() != ref_test.keys():
+        raise ValueError(
+            f'reference: val models {sorted(ref_val)} are not the test models {sorted(ref_test)}'
+        )
+    floor = floors(val, ref_val, ref['fractions'], sc)
     print(
-        f'floors on val at {sc["working_point"]}: light >= {floor["u"]:.1f}, tau >= {floor["tau"]:.2f}'
+        f'floors on val at {sc["working_point"]}: light >= {floor["u"]:.1f}, tau >= {floor["tau"]:.2f} '
+        f'(mean of {len(ref_val)} reference model(s))'
     )
 
-    rows = [
-        {
-            'arm': ref['label'],
-            'f_c': ref['fractions']['c'],
-            'f_tau': ref['fractions']['tau'],
-        }
-        | {
-            f'nominal_{k}': v
-            for k, v in test.rejections(test.ref_probs, ref['fractions'], wps).items()
-        }
-        | {
-            f'optimal_{k}': v
-            for k, v in test.rejections(test.ref_probs, ref['fractions'], wps).items()
-        }
-    ]
+    rows = []
+    for seed, probs in ref_test.items():
+        rej = test.rejections(probs, ref['fractions'], wps)
+        rows.append(
+            {
+                'arm': ref['label'],
+                'seed': seed,
+                'f_c': ref['fractions']['c'],
+                'f_tau': ref['fractions']['tau'],
+            }
+            | {f'nominal_{k}': v for k, v in rej.items()}
+            | {f'optimal_{k}': v for k, v in rej.items()}
+        )
     for run in runs.itertuples():
         run_dir = Path(run.run_dir)
         p_val = cached_split_probs(run_dir, 'val', Path(ac['val_file']), ac, None)

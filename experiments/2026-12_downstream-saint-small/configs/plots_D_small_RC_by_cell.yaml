@@ -74,6 +74,10 @@ case_grid:
       stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
       cells: {nodrop: [fr_p2], drop: [fr_p2_d02]}
 
+  test_metrics:                      # per-run test rejections: configs/test_metrics_D_small_RC.yaml (arm_test_metrics.py)
+    per_run: experiments/2026-12_downstream-saint-small/outputs/test_metrics/D_small_RC/per_run.csv
+    reference_arm: GN2               # its rows, one per GN2 seed, give the reference level of the `column` figures
+
   summary_figures:                   # one panel per training in `trainings`
     best_val_ce:
       filename: best_val_ce.png
@@ -85,6 +89,39 @@ case_grid:
       trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
       figsize: [16.0, 5.5]
       ylim: [0.603, 0.672]
+    c_rej_70_gn2_fractions:          # c-rejection on test at WP 70%, GN2 fractions
+      filename: c_rej_wp70_gn2_fractions.png
+      column: nominal_c_rej@0.7
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+    c_rej_77_gn2_fractions:          # c-rejection on test at WP 77%, GN2 fractions
+      filename: c_rej_wp77_gn2_fractions.png
+      column: nominal_c_rej@0.77
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+    c_rej_85_gn2_fractions:          # c-rejection on test at WP 85%, GN2 fractions
+      filename: c_rej_wp85_gn2_fractions.png
+      column: nominal_c_rej@0.85
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+    c_rej_70_optimised:              # c-rejection on test at WP 70%, per-run fractions from val at WP 77
+      filename: c_rej_wp70_optimised.png
+      column: optimal_c_rej@0.7
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+      mark_infeasible: true
+    c_rej_77_optimised:              # c-rejection on test at WP 77%, per-run fractions from val at WP 77
+      filename: c_rej_wp77_optimised.png
+      column: optimal_c_rej@0.77
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+      mark_infeasible: true
+    c_rej_85_optimised:              # c-rejection on test at WP 85%, per-run fractions from val at WP 77
+      filename: c_rej_wp85_optimised.png
+      column: optimal_c_rej@0.85
+      trainings: [sc, ft_p0, ft_p1, ft_p2, fr_p0, fr_p1, fr_p2]
+      figsize: [16.0, 5.5]
+      mark_infeasible: true
   runs_offset: 0.0                   # x of the single runs (spread by `jitter`) and of the mean, around each case
   jitter: 0.04
   mean_offset: 0.0
@@ -103,6 +140,9 @@ case_grid:
       layout: [1, 1]
       figsize: [9.0, 6.0]
       panels: [val_ce_zoom]
+  epoch_mean:                        # also <training>_<name>_mean.png: per case the mean over its runs and a band of
+    linewidth: 1.6                   # ± the standard error of that mean (owner, 2026-12-04), at the epochs every run
+    band_alpha: 0.25                 # of the case has reached
   reference:                         # GN2 on the same data (salt run_20261106_092332, CE only, 8 seeds), from its logs
     metrics_glob: /storage3/DSIP/rriva/research/salt-ririva/slurm/scratch_lambda_scan/output/run_20261106_092332/scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none/seed_*/*/version_*/metrics.csv
     column: val/jets_classification_loss   # class-weighted CE, the same loss as protocol v1's val/head/loss_ce
@@ -141,10 +181,32 @@ case_grid:
       run: 'One run'
       run_stopped: 'One run, not finished'
       mean_std: 'Mean ± std'
+      infeasible: 'One run, no fractions meet both GN2 floors on validation'
       off_scale: 'Mean above the range'
+    summary_figures:                 # per summary figure: replaces keys of `summary`
+      c_rej_70_gn2_fractions:
+        ylabel: "c-jet rejection at 70% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        mean: "{mean:.2f}\n± {std:.2f}"
+      c_rej_77_gn2_fractions:
+        ylabel: "c-jet rejection at 77% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        mean: "{mean:.2f}\n± {std:.2f}"
+      c_rej_85_gn2_fractions:
+        ylabel: "c-jet rejection at 85% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        mean: "{mean:.2f}\n± {std:.2f}"
+      c_rej_70_optimised:
+        ylabel: "c-jet rejection at 70% b-jet efficiency\n(f_c, f_τ optimised per run)"
+        mean: "{mean:.2f}\n± {std:.2f}"
+      c_rej_77_optimised:
+        ylabel: "c-jet rejection at 77% b-jet efficiency\n(f_c, f_τ optimised per run)"
+        mean: "{mean:.2f}\n± {std:.2f}"
+      c_rej_85_optimised:
+        ylabel: "c-jet rejection at 85% b-jet efficiency\n(f_c, f_τ optimised per run)"
+        mean: "{mean:.2f}\n± {std:.2f}"
     reference: 'GN2 (mean ± std)'
     xlabel: 'Epoch'
     best_epoch: 'Epoch of lowest validation CE'
+    best_epoch_mean: 'Epoch of lowest mean validation CE'
+    mean_band: 'Mean over seeds ± standard error'
     panel:
       train_ce: 'Training CE (epoch mean)'
       val_ce: 'Validation CE'
