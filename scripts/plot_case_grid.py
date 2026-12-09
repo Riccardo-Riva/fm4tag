@@ -16,8 +16,16 @@ Figures (every word comes from ``case_grid.texts``; a missing key is an error):
                     at the bottom of the panel, an arrow at the top marks a mean above the plotted range)
   epoch_figures     per kind of training, ``<training>_<name>.png``: one panel per metric, every run one line in
                     its case's colour, a star at the epoch of the run's lowest validation CE
+  epoch_mean        (optional) a second version of every epoch figure, ``<training>_<name>_mean.png``: per case the
+                    mean over its runs and a ± standard-error band (``case_grid_epochs.plot_epochs_mean``)
 
 plus ``runs.csv`` (one row per run) and ``cases.csv`` (n, mean, std, min, max of the lowest validation CE per case).
+
+A summary figure with a ``column`` plots that column of ``test_metrics.per_run`` (``arm_test_metrics.py``'s
+per_run.csv, matched to the runs by run directory; every listed run must have a row) instead of the lowest
+validation CE, e.g. a test rejection; its reference level is then the mean ± sample std of that column over the rows
+of ``test_metrics.reference_arm`` (one per reference model).  With ``mark_infeasible`` the runs whose fractions did
+not reach the floors on validation get their own marker.
 
 ``reference`` (optional) draws a reference model's level, read from its own logs: the mean ± sample std of the lowest
 ``column`` value of every ``metrics.csv`` matching ``metrics_glob``, as a line and a band in the summary panels and the
@@ -36,19 +44,15 @@ import glob
 import sys
 from pathlib import Path
 
-import matplotlib
 import numpy as np
 import pandas as pd
 import yaml
 from omegaconf import OmegaConf
 
-# PNG only, never a GUI window (a dead X11 forward would hang plt.subplots()).
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402 -- after use()
-from matplotlib.lines import Line2D  # noqa: E402
-
 sys.path.insert(0, str(Path(__file__).parent))
-import plot_arm_epochs as pae  # noqa: E402 -- run config, arm metadata, star style
+import case_grid_epochs as cge  # noqa: E402 -- the epoch figures
+import case_grid_summary as cgs  # noqa: E402 -- the summary figures
+import plot_arm_epochs as pae  # noqa: E402 -- run config, arm metadata
 import plot_val_curves as pvc  # noqa: E402 -- metric readers
 
 
@@ -146,18 +150,6 @@ def case_table(runs: pd.DataFrame) -> pd.DataFrame:
     return table.reset_index()
 
 
-def case_label(runs: pd.DataFrame, texts: dict, training: str, case: str) -> str:
-    """The case's name, plus the pretraining its runs started from (from their own configs) when they have one."""
-    sel = (runs['training'] == training) & (runs['case'] == case)
-    kinds = sorted(set(runs.loc[sel, 'pretraining']) - {''})
-    if not kinds:
-        return texts['case'][case]
-    return texts['case_pretrained'].format(
-        case=texts['case'][case],
-        pretraining=' / '.join(texts['pretraining'][k] for k in kinds),
-    )
-
-
 def reference_level(rc: dict) -> tuple[float, float, int]:
     """Mean, sample std and number of runs of the reference's lowest ``rc['column']`` value."""
     files = sorted(glob.glob(rc['metrics_glob']))
@@ -167,250 +159,31 @@ def reference_level(rc: dict) -> tuple[float, float, int]:
     return float(best.mean()), float(best.std(ddof=1)), len(best)
 
 
-def draw_reference(ax, ref: tuple[float, float, int], rc: dict) -> None:
-    """The reference's mean as a line and its ± std as a band, behind the runs."""
-    mean, std, _ = ref
-    ax.axhspan(
-        mean - std,
-        mean + std,
-        color=rc['colour'],
-        alpha=float(rc['band_alpha']),
-        lw=0,
-        zorder=0,
-    )
-    ax.axhline(
-        mean, color=rc['colour'], linestyle=rc['linestyle'], linewidth=1.2, zorder=1
-    )
+def add_test_metrics(
+    runs: pd.DataFrame, per_run: pd.DataFrame, columns: list[str]
+) -> pd.DataFrame:
+    """``runs`` plus ``columns`` and ``feasible`` of arm_test_metrics' per-run table, matched by run directory.
 
-
-def reference_handle(gc: dict) -> Line2D:
-    rc = gc['reference']
-    return Line2D(
-        [],
-        [],
-        color=rc['colour'],
-        linestyle=rc['linestyle'],
-        label=gc['texts']['reference'],
-    )
-
-
-def plot_summary(runs: pd.DataFrame, gc: dict, name: str, ref, out_path: Path) -> None:
-    """One panel per kind of training: the lowest validation CE of every run and the mean ± std of each case."""
-    fc, texts = gc['summary_figures'][name], gc['texts']
-    st = texts['summary']
-    ylim = fc.get('ylim')
-    trainings = fc['trainings']
-    fig, axes = plt.subplots(
-        1, len(trainings), figsize=tuple(fc['figsize']), sharey=True, squeeze=False
-    )
-    any_stopped = any_off_scale = any_ref = False
-    for ax, training in zip(axes[0], trainings):
-        if ref and training in gc['reference']['trainings']:
-            draw_reference(ax, ref, gc['reference'])
-            any_ref = True
-        for i, (case, cc) in enumerate(gc['cases'].items()):
-            sel = runs[(runs['training'] == training) & (runs['case'] == case)]
-            n = len(sel)
-            xs = (
-                i
-                + float(gc['runs_offset'])
-                + (np.arange(n) - (n - 1) / 2) * float(gc['jitter'])
-            )
-            for x, run in zip(xs, sel.itertuples()):
-                ax.plot(
-                    x,
-                    run.best_val_ce,
-                    linestyle='none',
-                    marker='o',
-                    markersize=float(gc['run_marker']['size']),
-                    color=cc['colour'],
-                    mfc=cc['colour'] if run.completed else 'white',
-                    alpha=float(gc['run_marker']['alpha']),
-                    zorder=2,
-                )
-                any_stopped |= not run.completed
-            mean, std = sel['best_val_ce'].mean(), sel['best_val_ce'].std(ddof=1)
-            ax.errorbar(
-                i + float(gc['mean_offset']),
-                mean,
-                yerr=std,
-                marker='D',
-                markersize=7,
-                color=cc['colour'],
-                capsize=4,
-                elinewidth=1.4,
-                mew=1.4,
-                zorder=4,  # on top of the single runs it overlaps
-            )
-            ax.text(
-                i,
-                0.015,
-                st['mean'].format(mean=mean, std=std),
-                transform=ax.get_xaxis_transform(),
-                ha='center',
-                va='bottom',
-                fontsize=7.5,
-                color=cc['colour'],
-            )
-            if ylim and mean > ylim[1]:
-                any_off_scale = True
-                ax.plot(
-                    i,
-                    0.97,
-                    transform=ax.get_xaxis_transform(),
-                    linestyle='none',
-                    marker='^',
-                    markersize=9,
-                    color=cc['colour'],
-                    clip_on=False,
-                )
-        ax.set_xticks(range(len(gc['cases'])))
-        ax.set_xticklabels(
-            [case_label(runs, texts, training, c) for c in gc['cases']], fontsize=9
+    Raises:
+        ValueError: a run without a row in ``per_run``.
+    """
+    scored = per_run.dropna(subset=['run_dir']).set_index('run_dir')
+    missing = sorted(set(runs['run_dir']) - set(scored.index))
+    if missing:
+        raise ValueError(
+            f'{len(missing)} runs have no row in the test metrics, e.g. {missing[0]}'
         )
-        ax.set_xlim(-0.6, len(gc['cases']) - 0.4)
-        ax.set_title(texts['training'][training], fontsize=10)
-        ax.grid(True, axis='y', alpha=0.3)
-    axes[0][0].set_ylabel(st['ylabel'])
-    if ylim:
-        axes[0][0].set_ylim(*ylim)
-    ink = gc['ink']
-    handles = [
-        Line2D(
-            [],
-            [],
-            linestyle='none',
-            marker='o',
-            markersize=5,
-            color=ink,
-            label=st['run'],
-        )
-    ]
-    if any_stopped:
-        handles.append(
-            Line2D(
-                [],
-                [],
-                linestyle='none',
-                marker='o',
-                markersize=5,
-                color=ink,
-                mfc='white',
-                label=st['run_stopped'],
-            )
-        )
-    handles.append(
-        Line2D([], [], marker='D', markersize=7, color=ink, label=st['mean_std'])
-    )
-    if any_off_scale:
-        handles.append(
-            Line2D(
-                [],
-                [],
-                linestyle='none',
-                marker='^',
-                markersize=8,
-                color=ink,
-                label=st['off_scale'],
-            )
-        )
-    if any_ref:
-        handles.append(reference_handle(gc))
-    finish(fig, handles, out_path, gc.get('legend_ncol'))
+    return runs.join(scored[[*columns, 'feasible']], on='run_dir')
 
 
-def plot_epochs(
-    runs: pd.DataFrame, gc: dict, training: str, name: str, ref, out_path: Path
-) -> None:
-    """One panel per metric of ``epoch_figures.<name>``, every run of ``training`` one line."""
-    ec, texts = gc['epoch_figures'][name], gc['texts']
-    offset = int(gc['epoch_offset'])
-    ylims = {**gc.get('panel_ylim', {}), **gc['trainings'][training].get('ylim', {})}
-    nrows, ncols = ec['layout']
-    fig, axes = plt.subplots(
-        nrows, ncols, figsize=tuple(ec['figsize']), sharex=True, squeeze=False
-    )
-    flat = axes.flatten()
-    for run in runs[runs['training'] == training].itertuples():
-        csv_path = pvc.find_metrics(Path(run.run_dir))
-        colour = gc['cases'][run.case]['colour']
-        for ax, key in zip(flat, ec['panels']):
-            s = pvc.read_metric(csv_path, gc['columns'][key])
-            epochs = s['epoch'] + offset
-            ax.plot(
-                epochs,
-                s['value'],
-                color=colour,
-                linewidth=float(gc['linewidth']),
-                alpha=float(gc['alpha']),
-            )
-            at_best = s.loc[epochs == run.best_epoch, 'value']
-            if len(at_best):
-                ax.plot(
-                    [run.best_epoch],
-                    [float(at_best.iloc[0])],
-                    zorder=6,
-                    **pae.star_style(colour, gc['best_marker']),
-                )
-    rc = gc.get('reference') or {}
-    ref_panels = set(
-        rc['panel'] if isinstance(rc.get('panel'), list) else [rc.get('panel')]
-    )
-    with_ref = (
-        bool(ref)
-        and training in rc['trainings']
-        and bool(ref_panels & set(ec['panels']))
-    )
-    for ax, key in zip(flat, ec['panels']):
-        if with_ref and key in ref_panels:
-            draw_reference(ax, ref, gc['reference'])
-        ax.set_title(texts['panel'][key], fontsize=10)
-        ax.set_ylabel(texts['ylabel'][key])
-        ax.grid(True, alpha=0.3)
-        if key in ylims:
-            ax.set_ylim(*ylims[key])
-    for ax in axes[-1]:
-        ax.set_xlabel(texts['xlabel'])
-    for ax in flat[len(ec['panels']) :]:
-        ax.set_visible(False)
-    handles = [
-        Line2D(
-            [],
-            [],
-            color=c['colour'],
-            linewidth=2.0,
-            label=case_label(runs, texts, training, k).replace('\n', ' '),
-        )
-        for k, c in gc['cases'].items()
-    ]
-    handles.append(
-        Line2D(
-            [],
-            [],
-            label=texts['best_epoch'],
-            **pae.star_style(gc['ink'], gc['best_marker']),
-        )
-    )
-    if with_ref:
-        handles.append(reference_handle(gc))
-    finish(fig, handles, out_path, gc.get('legend_ncol'))
-
-
-def finish(fig, handles: list[Line2D], out_path: Path, ncol: int | None = None) -> None:
-    """Legend under the panels, save.  No figure title or footnote: the explanation goes with the figure, not in it."""
-    fig.tight_layout()
-    fig.legend(
-        handles=handles,
-        loc='upper center',
-        bbox_to_anchor=(0.5, 0.0),
-        ncol=ncol or len(handles),
-        frameon=False,
-        fontsize=9,
-    )
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=200, bbox_inches='tight')
-    plt.close(fig)
-    print(f'Saved {out_path}')
+def column_level(
+    per_run: pd.DataFrame, arm: str, column: str
+) -> tuple[float, float, int]:
+    """Mean, sample std and number of models of the reference's ``column`` (its rows in the per-run table)."""
+    values = per_run.loc[per_run['arm'] == arm, column]
+    if values.empty:
+        raise ValueError(f'the test metrics have no {arm} row')
+    return float(values.mean()), float(values.std(ddof=1)), len(values)
 
 
 def main() -> None:
@@ -424,6 +197,12 @@ def main() -> None:
     out_dir = Path(gc['out_dir'])
     out_dir.mkdir(parents=True, exist_ok=True)
     runs = load_runs(gc)
+    columns = sorted(
+        {fc['column'] for fc in gc['summary_figures'].values() if 'column' in fc}
+    )
+    per_run = pd.read_csv(gc['test_metrics']['per_run']) if columns else None
+    if columns:
+        runs = add_test_metrics(runs, per_run, columns)
     runs.to_csv(out_dir / 'runs.csv', index=False)
     table = case_table(runs)
     table.to_csv(out_dir / 'cases.csv', index=False, float_format='%.4f')
@@ -433,12 +212,28 @@ def main() -> None:
         print(f'reference: {ref[0]:.4f} ± {ref[1]:.4f} over {ref[2]} runs')
 
     for name, fc in gc['summary_figures'].items():
-        plot_summary(runs, gc, name, ref, out_dir / fc['filename'])
+        level = ref
+        if 'column' in fc:
+            arm = gc['test_metrics']['reference_arm']
+            level = column_level(per_run, arm, fc['column'])
+            print(
+                f'{name}: {arm} {level[0]:.4g} ± {level[1]:.2g} over {level[2]} models'
+            )
+        cgs.plot_summary(runs, gc, name, level, out_dir / fc['filename'])
     for training in gc['trainings']:
         for name in gc['epoch_figures']:
-            plot_epochs(
+            cge.plot_epochs(
                 runs, gc, training, name, ref, out_dir / f'{training}_{name}.png'
             )
+            if gc.get('epoch_mean'):
+                cge.plot_epochs_mean(
+                    runs,
+                    gc,
+                    training,
+                    name,
+                    ref,
+                    out_dir / f'{training}_{name}_mean.png',
+                )
 
 
 if __name__ == '__main__':
