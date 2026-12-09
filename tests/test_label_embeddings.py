@@ -83,3 +83,11 @@ def test_best_epoch_reads_the_monitor(tmp_path):
         'epoch,val/head/loss_ce,train/loss\n0,0.70,\n0,,1.0\n1,0.62,\n2,0.65,\n'
     )
     assert le.best_epoch(csv, 'val/head/loss_ce') == (1, 0.62)
+
+
+def test_run_status_reads_run_info(tmp_path):
+    assert (
+        le.run_status(tmp_path) == 'unknown'
+    )  # no run_info.yaml: training never got that far
+    (tmp_path / 'run_info.yaml').write_text('status: completed\nseed: 1\n')
+    assert le.run_status(tmp_path) == 'completed'

@@ -1,0 +1,127 @@
+# Embedding quality per jet flavour of the small_RC downstream runs (stage D_small_RC_20261202_120200), with
+# scripts/label_embeddings.py: effective rank and uniformity of the track, jet-feature and global jet embeddings of
+# every run's best checkpoint (lowest val CE), on the test jets of one flavour at a time, plus all flavours together.
+# One 2-GPU job (extraction + metrics, then the tables), then the figures (scripts/plot_label_embeddings.py):
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/logs/label_embeddings_%j.log \
+#     slurm/label_embeddings_job.sh experiments/2026-12_downstream-saint-small/configs/label_embeddings_D_small_RC.yaml
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/logs/plot_job_%j.log \
+#     slurm/plot_job.sh scripts/plot_label_embeddings.py:experiments/2026-12_downstream-saint-small/configs/label_embeddings_D_small_RC.yaml
+#
+# Same settings as the four-way analysis (2026-11_four-way-jc-dropout/configs/label_embeddings.yaml): test split,
+# 65536 jets (tracks) per group, outliers by rule (b) within each model.  Owner, 2026-12-04: one figure per metric
+# with all 14 models.  Frozen encoders are the pretraining's, unchanged: their track and jet-feature embeddings are
+# the same for every seed and with or without dropout; only the global jet embedding is trained.
+
+label_embeddings:
+  out_dir: experiments/2026-12_downstream-saint-small/outputs/label_embeddings_D_small_RC   # npz, not in git
+  split: test
+  n_per_group: 65536
+  batch_size: 12800            # as in training; a multiple of the chunk size (512)
+  precision: bf16
+  num_workers: 6
+  uniformity_seed: 0           # val check only: the callback's uniformity draws 4096 of its 8192 rows
+  monitor: val/head/loss_ce
+  embeddings: [tracks_embedding, jets_embedding, aggregator]
+  groups: {b: 0, c: 1, light: 2, tau: 3, all: null}
+
+  # A run is an outlier when its best val CE lies above median + k_mad x 1.4826 x MAD of its model's runs.
+  outliers:
+    k_mad: 3.0
+
+  cases:                       # each run's config is checked against these (plot_case_grid.check_run)
+    sc: {encoder: scratch, pretraining: none, dropout: false}
+    sc_d02: {encoder: scratch, pretraining: none, dropout: true}
+    ft_p0: {encoder: finetune, pretraining: p0, dropout: false}
+    ft_p0_d02: {encoder: finetune, pretraining: p0, dropout: true}
+    ft_p1: {encoder: finetune, pretraining: p1, dropout: false}
+    ft_p1_d02: {encoder: finetune, pretraining: p1, dropout: true}
+    ft_p2: {encoder: finetune, pretraining: p2, dropout: false}
+    ft_p2_d02: {encoder: finetune, pretraining: p2, dropout: true}
+    fr_p0: {encoder: frozen, pretraining: p0, dropout: false}
+    fr_p0_d02: {encoder: frozen, pretraining: p0, dropout: true}
+    fr_p1: {encoder: frozen, pretraining: p1, dropout: false}
+    fr_p1_d02: {encoder: frozen, pretraining: p1, dropout: true}
+    fr_p2: {encoder: frozen, pretraining: p2, dropout: false}
+    fr_p2_d02: {encoder: frozen, pretraining: p2, dropout: true}
+
+  trainings:
+    small_RC:
+      jet_contrastive: false
+      stages: [/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200]
+      cells:
+        sc: [sc]
+        sc_d02: [sc_d02]
+        ft_p0: [ft_p0]
+        ft_p0_d02: [ft_p0_d02]
+        ft_p1: [ft_p1]
+        ft_p1_d02: [ft_p1_d02]
+        ft_p2: [ft_p2]
+        ft_p2_d02: [ft_p2_d02]
+        fr_p0: [fr_p0]
+        fr_p0_d02: [fr_p0_d02]
+        fr_p1: [fr_p1]
+        fr_p1_d02: [fr_p1_d02]
+        fr_p2: [fr_p2]
+        fr_p2_d02: [fr_p2_d02]
+
+label_embeddings_plot:
+  out_dir: experiments/2026-12_downstream-saint-small/plots/D_small_RC/label_embeddings
+  trainings: [small_RC]        # one figure per metric: small_RC_<metric>.png
+  metrics: [effective_rank, uniformity]
+  shared_y: true
+  ylim_pad: 0.05
+  panels: [tracks_embedding, jets_embedding, aggregator]
+  layout: [3, 1]               # the three panels one above the other, sharing the x axis
+  cases: [sc, sc_d02, ft_p0, ft_p0_d02, ft_p1, ft_p1_d02, ft_p2, ft_p2_d02,
+          fr_p0, fr_p0_d02, fr_p1, fr_p1_d02, fr_p2, fr_p2_d02]   # x order
+  separate_before: [ft_p0, fr_p0]   # solid lines: from scratch | fine-tuned | frozen
+  groups:                      # order within a model; flavour colours as in puma (ROC plots), 'all' black
+    b: {colour: '#1f77b4', marker: o}
+    c: {colour: '#ff7f0e', marker: s}
+    light: {colour: '#2ca02c', marker: '^'}
+    tau: {colour: '#9467bd', marker: D}
+    all: {colour: '#000000', marker: P}
+  group_offset: 0.15
+  jitter: 0.025
+  tick_rotation: 45
+  legend_loc: outside lower center
+  border_tick_length: 10
+  run_marker: {size: 3.5, alpha: 0.35}
+  mean_marker_size: 6
+  figsize: [20.0, 14.0]
+  dpi: 150
+  fontsize: {suptitle: 13, panel: 11}
+  ink: '#333333'
+
+  texts:
+    suptitle:
+      effective_rank: "{training}: effective rank of each embedding, computed on the test jets of one flavour at a time\nbest-validation-CE checkpoint of every run, {n} jets (tracks) per flavour, mean ± std over runs (outliers left out)"
+      uniformity: "{training}: uniformity of each embedding, computed on the test jets of one flavour at a time\nbest-validation-CE checkpoint of every run, {n} jets (tracks) per flavour, mean ± std over runs (outliers left out)"
+    panel:
+      tracks_embedding: 'Track embeddings (tracks of the jets of that flavour)'
+      jets_embedding: 'Jet-feature embedding (jet pT, η)'
+      aggregator: 'Global jet embedding (aggregator output, read by the classifier)'
+    ylabel:
+      effective_rank: 'Effective rank (higher = more directions used)'
+      uniformity: "Uniformity\n(lower = more uniform on the sphere)"
+    group: {b: 'b-jets', c: 'c-jets', light: 'light jets', tau: 'τ-jets', all: 'All flavours'}
+    case:
+      sc: 'From scratch'
+      sc_d02: 'From scratch + dropout'
+      ft_p0: 'Fine-tuned from P0'
+      ft_p0_d02: 'Fine-tuned from P0 + dropout'
+      ft_p1: 'Fine-tuned from P1'
+      ft_p1_d02: 'Fine-tuned from P1 + dropout'
+      ft_p2: 'Fine-tuned from P2'
+      ft_p2_d02: 'Fine-tuned from P2 + dropout'
+      fr_p0: 'Frozen, from P0'
+      fr_p0_d02: 'Frozen, from P0 + dropout'
+      fr_p1: 'Frozen, from P1'
+      fr_p1_d02: 'Frozen, from P1 + dropout'
+      fr_p2: 'Frozen, from P2'
+      fr_p2_d02: 'Frozen, from P2 + dropout'
+    case_tick: '{case} ({kept}/{total} runs)'
+    case_tick_pretrained: '{case} ({kept}/{total} runs)'   # the pretraining is already in the name
+    pretraining: {p0: P0, p1: P1, p2: P2}
+    training: {small_RC: 'small_RC downstream'}

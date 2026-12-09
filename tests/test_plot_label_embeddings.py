@@ -97,3 +97,27 @@ def test_models_on_x_with_border_ticks_pretraining_and_flavours_in_the_legend(tm
         'CE (2/3)',
         'JC (1/1)',
     ]
+
+
+def test_stacked_panels_name_the_models_under_the_bottom_row_and_draw_separators():
+    metrics, runs = _tables()
+    metrics = pd.concat([metrics, metrics.assign(embedding='tracks_embedding')])
+    cfg = _plot_cfg() | {
+        'panels': ['tracks_embedding', 'aggregator'],
+        'layout': [2, 1],
+        'separate_before': ['jc'],
+    }
+    cfg['texts']['panel'] |= {'tracks_embedding': 'T'}
+    fig = ple.plot_metric(
+        'effective_rank', 'sc', metrics, ple.summarise(metrics), runs, cfg, n=8
+    )
+    top, bottom = fig.axes[:2]
+    assert not any(
+        t.get_text() for t in top.get_xticklabels(minor=True)
+    )  # no model names above the bottom
+    assert [t.get_text() for t in bottom.get_xticklabels(minor=True)] == [
+        'CE (2/3)',
+        'JC (1/1)',
+    ]
+    for ax in (top, bottom):  # the separator before 'jc' = the border at x 0.5
+        assert any(list(line.get_xdata()) == [0.5, 0.5] for line in ax.get_lines())

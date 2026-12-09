@@ -75,6 +75,16 @@ def find_runs(trainings: dict, cases: dict) -> pd.DataFrame:
     return runs.set_index('run')
 
 
+def run_status(run_dir: Path) -> str:
+    """The ``status`` of the run's ``run_info.yaml`` (``completed`` when its training ended), else ``unknown``."""
+    info = run_dir / 'run_info.yaml'
+    return (
+        (yaml.safe_load(info.read_text()) or {}).get('status', 'unknown')
+        if info.exists()
+        else 'unknown'
+    )
+
+
 def best_epoch(metrics_csv: Path, monitor: str) -> tuple[int, float]:
     """Epoch (0-based, as in the checkpoint names) and value of the lowest ``monitor``."""
     per_epoch = (
@@ -176,6 +186,14 @@ def extract(lc: dict, runs: pd.DataFrame, part: str, recompute: bool) -> None:
         npz_path = out_dir / f'{run}.npz'
         if npz_path.with_suffix('.yaml').exists() and not recompute:
             print(f'{run}: done, skipped')
+            continue
+        status = run_status(r.run_dir)
+        if (
+            status != 'completed'
+        ):  # its best checkpoint may still change: never read it provisionally
+            print(
+                f'{run}: training {status}, skipped (the --metrics step will miss it)'
+            )
             continue
         print(f'{run}: {r.run_dir}')
         run_cfg = rc.find_run_config(r.run_dir)

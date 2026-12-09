@@ -1,9 +1,11 @@
 """Per-flavour embedding metrics (from scripts/label_embeddings.py --metrics), one figure per training and metric.
 
-Each figure has one panel per embedding.  On the x axis the models (cases), the tick marks on the borders between
-them and the names centred under each (with the pretraining the runs start from, if any); within a model one column
-per flavour group (``all`` included): mean ± std over the model's runs that are not outliers (``runs.csv``), the
-single runs faint behind it.  With ``shared_y`` a panel has the same y range in every training's figure.  Writes
+Each figure has one panel per embedding (``layout``: rows x columns, default one row; the panels of a column share
+the x axis, the model names go under the bottom row).  On the x axis the models (cases), the tick marks on the
+borders between them and the names centred under each (with the pretraining the runs start from, if any);
+``separate_before`` draws a solid line before the listed models.  Within a model one column per flavour group
+(``all`` included): mean ± std over the model's runs that are not outliers (``runs.csv``), the single runs faint
+behind it.  With ``shared_y`` a panel has the same y range in every training's figure.  Writes
 ``<training>_<metric>.png`` and ``summary.csv`` (mean, std, runs kept) to the plot ``out_dir``.
 
   python scripts/plot_label_embeddings.py --config experiments/2026-11_four-way-jc-dropout/configs/label_embeddings.yaml
@@ -81,10 +83,16 @@ def plot_metric(
     summary = summary[(summary.metric == metric) & (summary.training == training)]
     rng = np.random.default_rng(0)  # jitter of the single runs only
 
+    rows, cols = pc.get('layout', [1, len(pc['panels'])])
     fig, axes = plt.subplots(
-        1, len(pc['panels']), figsize=pc['figsize'], layout='constrained'
+        rows,
+        cols,
+        figsize=pc['figsize'],
+        layout='constrained',
+        sharex=True,
+        squeeze=False,
     )
-    for ax, emb in zip(np.atleast_1d(axes), pc['panels']):
+    for ax, emb in zip(axes.flat, pc['panels']):
         for i, case in enumerate(cases):
             for j, group in enumerate(groups):
                 style = pc['groups'][group]
@@ -120,11 +128,20 @@ def plot_metric(
                     capsize=3,
                     zorder=3,
                 )
-        # Major ticks on the borders between models (no label), names on unmarked minor ticks at the centres.
+        # Major ticks on the borders between models (no label), names on unmarked minor ticks at the centres,
+        # under the bottom row only (the panels of a column share the x axis).
         ax.set_xticks(np.arange(len(cases) + 1) - 0.5, [])
-        ax.set_xticks(
-            range(len(cases)), [case_label(c, runs, texts) for c in cases], minor=True
-        )
+        names = [
+            case_label(c, runs, texts) if ax.get_subplotspec().is_last_row() else ''
+            for c in cases
+        ]
+        ax.set_xticks(range(len(cases)), names, minor=True)
+        for case in pc.get(
+            'separate_before', []
+        ):  # a solid line between groups of models
+            ax.axvline(
+                cases.index(case) - 0.5, color=pc['ink'], linewidth=1.0, zorder=1
+            )
         ax.tick_params(axis='x', which='major', length=pc['border_tick_length'])
         ax.tick_params(axis='x', which='minor', length=0)
         plt.setp(
