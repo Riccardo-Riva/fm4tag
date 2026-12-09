@@ -1,0 +1,60 @@
+# Paper figure "pretraining" (Sec. 5.1): the small_RC pretrainings of experiments/2026-11_pretrain-saint-small
+# (stage P_small_RC_20261126_123135: P0 / P1 / P2, 40 epochs, batch 12800, WSD, seeds 42 / 424 / 4242 / 42424),
+# epoch by epoch on validation jets.  Columns = embeddings, rows = their contrastive loss, effective rank, uniformity.
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/paper/figures/logs/plot_job_%j.log slurm/plot_job.sh \
+#     scripts/paper_fig_pretrain.py:paper/figure_configs/fig_pretrain_small_RC.yaml
+#
+# Damaged seeds (README of the experiment), thin lines, left out of the means: P1 seeds 42 and 4242 (loss spike at
+# epochs 28 and 26), P2 seed 42 (diverged during the warmup).  So the means are over 4 (P0), 2 (P1), 3 (P2) seeds.
+# No titles or footnotes in the image (owner, 2026-11-27): the explanation goes in the caption.
+
+pretrain:
+  stage: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_pretrain-saint-small/outputs/P_small_RC_20261126_123135
+  out_dir: paper/figures/small_RC
+  filename: pretrain
+  formats: [pdf, png]
+  style: paper/figure_configs/paper_style.yaml
+  figsize: [6.5, 5.6]                # inches, at printed size
+  epoch_offset: 1                    # epochs counted from 1
+  band_alpha: 0.25
+  damaged_line: {lw: 0.6, alpha: 0.7}
+  ylim: {}                           # '<row>/<embedding>': [low, high] overrides one panel's automatic range
+
+  recipes:                           # legend order.  Colours: categorical slots 1-3 (blue, orange, aqua), which
+    p0:                              # pass the colour-vision checks for all pairs
+      cell: p0_small_RC
+      colour: '#257de0'
+      damaged: []
+      untrained: [aggregator]        # P0 never trains the aggregator: dashed
+    p1:
+      cell: p1_small_RC
+      colour: '#f47230'
+      damaged: [42, 4242]
+      untrained: []
+    p2:
+      cell: p2_small_RC
+      colour: '#00b894'
+      damaged: [42]
+      untrained: []
+  embeddings: [tracks_embedding, jets_embedding, aggregator]   # the columns, left to right
+  rows:                              # row key -> metrics.csv column ({embedding} = the column's embedding)
+    loss: 'val/{embedding}/loss_contrastive'
+    erank: 'val/{embedding}/effective_rank'
+    unif: 'val/{embedding}/uniformity'
+
+  # ---- every word of the figure (a missing or unknown key is an error) ----------------------------------------
+  texts:
+    column:                          # column titles
+      tracks_embedding: 'Track embeddings'
+      jets_embedding: 'Jet-feature embedding'
+      aggregator: 'Global jet embedding'
+    ylabel:                          # row labels
+      loss: 'Contrastive loss'
+      erank: 'Effective rank'
+      unif: 'Uniformity'
+    xlabel: 'Epoch'
+    recipe: {p0: 'P0', p1: 'P1', p2: 'P2'}
+    band: 'Mean ± standard error'
+    damaged: 'Seed with a loss spike or divergence'
+    untrained: 'Untrained aggregator'

@@ -1,0 +1,84 @@
+# Paper figure 1: the model (small_RC) and where its losses act.  Boxes, arrows and labels in diagram units
+# (x 0-100.5, y 0-35.5, equal aspect); the figure is `width` inches wide at printed size.
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/paper/figures/logs/plot_job_%j.log slurm/plot_job.sh \
+#     scripts/paper_fig_model.py:paper/figure_configs/fig_model.yaml
+#
+# Two lanes: jets on top (y 26), tracks below (y 11).  The jet-feature embedding joins the pooled tracks in the global
+# jet embedding (elbow arrow).  The three white boxes with a thick edge are the probe points of the latent metrics;
+# the amber tags are the contrastive losses.  CutMix acts on the raw inputs, Mixup on the tokens (corrupted view).
+
+model_diagram:
+  out_dir: paper/figures/model
+  filename: model
+  formats: [pdf, png]
+  style: paper/figure_configs/paper_style.yaml
+  width: 6.5                         # inches
+  xlim: [0, 100.5]
+  ylim: [0, 35.5]
+  rounding: 0.8                      # corner radius of the boxes, diagram units
+
+  styles:                            # box styles: face, edge colour, edge width, text colour and size (pt)
+    input: {face: '#f2f2f2', edge: '#8c8c8c', lw: 0.6, text: '#262626', size: 7}
+    block: {face: '#eef2f7', edge: '#5b6b7f', lw: 0.8, text: '#262626', size: 7}
+    embed: {face: '#ffffff', edge: '#262626', lw: 1.4, text: '#262626', size: 7}
+    loss: {face: '#fff4e5', edge: '#c77700', lw: 0.8, text: '#262626', size: 7.5}
+
+  boxes:                             # key -> centre xy, size wh, style (text: texts.<key>)
+    jet_in: {xy: [5.5, 26], wh: [10, 7], style: input}
+    jet_tok: {xy: [21, 26], wh: [10, 7], style: input}
+    jet_enc: {xy: [38, 26], wh: [13, 7], style: block}
+    jet_emb: {xy: [53.5, 26], wh: [11, 7], style: embed}
+    trk_in: {xy: [5.5, 11], wh: [10, 7], style: input}
+    trk_tok: {xy: [21, 11], wh: [10, 7], style: input}
+    trk_enc: {xy: [38, 11], wh: [13, 7], style: block}
+    trk_emb: {xy: [53.5, 11], wh: [11, 7], style: embed}
+    agg: {xy: [68.5, 11], wh: [13, 7], style: block}
+    glob: {xy: [83.5, 11], wh: [11, 7], style: embed}
+    head: {xy: [95.75, 11], wh: [8.5, 7], style: block}
+    loss_jet: {xy: [53.5, 33], wh: [8, 3.6], style: loss}
+    loss_trk: {xy: [53.5, 3], wh: [8, 3.6], style: loss}
+    loss_jc: {xy: [83.5, 3], wh: [8, 3.6], style: loss}
+
+  arrow_styles:
+    flow: {arrowstyle: '-|>,head_length=0.4,head_width=0.2', colour: '#4d4d4d', lw: 0.8, mutation_scale: 8}
+    tag: {arrowstyle: '-', colour: '#c77700', lw: 0.8, mutation_scale: 8}
+  arrow_label: {fontsize: 6, color: '#595959', style: italic}
+
+  arrows:                            # from -> to; sides default to right -> left (side by side) or top/bottom
+    - {from: jet_in, to: jet_tok, label: cutmix, label_offset: [0, 0.4]}
+    - {from: jet_tok, to: jet_enc, label: mixup, label_offset: [0, 0.4]}
+    - {from: jet_enc, to: jet_emb}
+    - {from: trk_in, to: trk_tok, label: cutmix, label_offset: [0, 0.4]}
+    - {from: trk_tok, to: trk_enc, label: mixup, label_offset: [0, 0.4]}
+    - {from: trk_enc, to: trk_emb}
+    - {from: trk_emb, to: agg}
+    - {from: agg, to: glob}
+    - {from: jet_emb, to: glob, sides: [right, top], connection: 'angle,angleA=0,angleB=90,rad=0'}
+    - {from: glob, to: head}
+    - {from: jet_emb, to: loss_jet, style: tag}
+    - {from: trk_emb, to: loss_trk, style: tag}
+    - {from: glob, to: loss_jc, style: tag}
+
+  labels:                            # free text: key -> xy and matplotlib text keywords
+    row_note: {xy: [38, 4.2], kwargs: {ha: center, va: center, fontsize: 6, color: '#595959'}}
+
+  # ---- every word of the figure (a missing or unknown key is an error) ----------------------------------------
+  texts:
+    jet_in: "Jet\n$p_\\mathrm{T}$, $\\eta$"
+    jet_tok: "Tokens\n2 × 16"
+    jet_enc: "Encoder ×2\ncolumn and\nrow attention"
+    jet_emb: "Jet-feature\nemb. (128)"
+    trk_in: "Tracks (≤40)\n19 features"
+    trk_tok: "Tokens\n19 × 16"
+    trk_enc: "Encoder ×2\ncolumn and\nrow attention"
+    trk_emb: "Track\nemb. (256)"
+    agg: "Aggregator\n4 layers × 256\nmean pool"
+    glob: "Global jet\nemb. (256)"
+    head: "Head\n4 classes"
+    loss_jet: '$\mathcal{L}_\mathrm{jet}$'
+    loss_trk: '$\mathcal{L}_\mathrm{trk}$'
+    loss_jc: '$\mathcal{L}_\mathrm{JC}$'
+    cutmix: 'CutMix'
+    mixup: 'Mixup'
+    row_note: "row attention within\nchunks of 512 jets"

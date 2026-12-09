@@ -1,0 +1,128 @@
+# Paper figures of the small_RC downstream trainings (experiments/2026-12_downstream-saint-small, stage
+# D_small_RC_20261202_120200: 7 strategies x without / with dropout 0.2, 6 seeds each, protocol v1, class-weighted
+# validation CE).  One config, two scripts:
+#
+#   scripts/paper_fig_downstream.py   summary (Sec. 5.2) and geometry (Sec. 5.3), from each run's best epoch
+#   scripts/paper_fig_epochs.py       val_ce (Sec. 5.2) and latent_<dropout> (Sec. 5.3), epoch by epoch
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/paper/figures/logs/plot_job_%j.log slurm/plot_job.sh \
+#     scripts/paper_fig_downstream.py:paper/figure_configs/fig_downstream_small_RC.yaml \
+#     scripts/paper_fig_epochs.py:paper/figure_configs/fig_downstream_small_RC.yaml
+#
+# Means and bands: the summary shows mean ± standard deviation over seeds (with the single runs), the epoch curves the
+# mean ± standard error (owner, 2026-12-04), at the epochs every run of a case reached.  Reference: GN2 trained on
+# the same jets (salt run_20261106_092332, 8 seeds), its lowest class-weighted validation CE, the same loss as
+# val/head/loss_ce.  No titles or footnotes in the images (owner, 2026-11-27).
+
+downstream:
+  stage: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_RC_20261202_120200
+  out_dir: paper/figures/small_RC
+  formats: [pdf, png]
+  style: paper/figure_configs/paper_style.yaml
+  epoch_offset: 1                    # epochs counted from 1
+  include_unfinished: false          # runs without `status: completed` are left out (and listed in the log)
+  band_alpha: 0.2
+  legend_ncol: 5                     # epoch figures
+  star: {marker: '*', ms: 7, mec: white, mew: 0.4}
+
+  columns:                           # key -> metrics.csv column
+    ce: val/head/loss_ce
+    trk_erank: val/tracks_embedding/effective_rank
+    trk_unif: val/tracks_embedding/uniformity
+    jet_erank: val/jets_embedding/effective_rank
+    jet_unif: val/jets_embedding/uniformity
+    glb_erank: val/aggregator/effective_rank
+    glb_unif: val/aggregator/uniformity
+
+  cases:                             # x order of the summary, legend order of the curves
+    sc: {cells: {nodrop: sc, drop: sc_d02}, pretraining: none, strategy: scratch}
+    ft_p0: {cells: {nodrop: ft_p0, drop: ft_p0_d02}, pretraining: p0, strategy: finetune}
+    ft_p1: {cells: {nodrop: ft_p1, drop: ft_p1_d02}, pretraining: p1, strategy: finetune}
+    ft_p2: {cells: {nodrop: ft_p2, drop: ft_p2_d02}, pretraining: p2, strategy: finetune}
+    fr_p0: {cells: {nodrop: fr_p0, drop: fr_p0_d02}, pretraining: p0, strategy: frozen}
+    fr_p1: {cells: {nodrop: fr_p1, drop: fr_p1_d02}, pretraining: p1, strategy: frozen}
+    fr_p2: {cells: {nodrop: fr_p2, drop: fr_p2_d02}, pretraining: p2, strategy: frozen}
+  dropout:                           # summary: x offset and marker; geometry: filled or open marker
+    nodrop: {offset: -0.17, marker: o, filled: true}
+    drop: {offset: 0.17, marker: D, filled: false}
+  # Colour = pretraining: the same blue / orange / aqua as the pretraining figure (validated for all pairs); no
+  # pretraining = near-black, GN2 = grey.  Line style and marker = strategy.
+  colours: {none: '#262626', p0: '#257de0', p1: '#f47230', p2: '#00b894'}
+  markers: {scratch: o, finetune: s, frozen: '^'}
+  linestyles: {scratch: '-', finetune: '-', frozen: '--'}
+
+  reference:
+    metrics_glob: /storage3/DSIP/rriva/research/salt-ririva/slurm/scratch_lambda_scan/output/run_20261106_092332/scratch_bs_3000_lr_1e-3_ce_1.0_jc_0_lam_none_temp_none/seed_*/*/version_*/metrics.csv
+    column: val/jets_classification_loss
+    n_runs: 8
+    colour: '#8c8c8c'
+    band_alpha: 0.3
+
+  summary:
+    filename: summary
+    figsize: [6.5, 2.7]
+    ylim: [0.605, 0.675]             # a mean above it: triangle on the top edge with its value
+    jitter: 0.05
+    run_marker: {marker: o, ms: 2.2, alpha: 0.35, mew: 0}
+
+  geometry:
+    filename: geometry
+    figsize: [6.5, 2.8]
+    panels: [glb_erank, glb_unif, trk_erank]     # x of each panel (keys of `columns`)
+    ylim: [0.605, 0.775]
+    marker: {ms: 4, mew: 0.8}
+    legend_ncol: 6
+
+  val_ce:
+    filename: val_ce
+    figsize: [6.5, 2.8]
+    ylim: [0.605, 0.70]
+
+  latent:
+    filename: 'latent_{dropout}'     # {dropout} = a key of `dropout`
+    trainings: [nodrop, drop]
+    figsize: [6.5, 4.4]
+    panels: [[trk_erank, glb_erank], [trk_unif, glb_unif]]   # rows of panels, keys of `columns`
+
+  # ---- every word of the figures (a missing or unknown key is an error) ---------------------------------------
+  texts:
+    case:                            # summary tick labels; legends join the lines with a space
+      sc: "From\nscratch"
+      ft_p0: "Fine-tuned\nfrom P0"
+      ft_p1: "Fine-tuned\nfrom P1"
+      ft_p2: "Fine-tuned\nfrom P2"
+      fr_p0: "Frozen\nfrom P0"
+      fr_p1: "Frozen\nfrom P1"
+      fr_p2: "Frozen\nfrom P2"
+    pretraining: {none: 'No pretraining', p0: 'P0', p1: 'P1', p2: 'P2'}
+    strategy: {scratch: 'From scratch', finetune: 'Fine-tuned', frozen: 'Frozen encoders'}
+    dropout: {nodrop: 'No dropout', drop: 'Dropout 0.2'}
+    reference: 'GN2, same jets (mean ± std)'
+    summary:
+      ylabel: 'Lowest validation cross-entropy'
+      off_scale: '{mean:.3f}'        # value of a mean above the y range; {mean}
+      run: 'Single run'
+    geometry:
+      ylabel: 'Lowest validation cross-entropy'
+      xlabel:
+        glb_erank: 'Effective rank, global jet embedding'
+        glb_unif: 'Uniformity, global jet embedding'
+        trk_erank: 'Effective rank, track embeddings'
+    val_ce:
+      ylabel: 'Validation cross-entropy'
+      xlabel: 'Epoch'
+      title: {nodrop: 'No dropout', drop: 'Dropout 0.2'}
+      star: 'Lowest mean'
+    latent:
+      title:
+        trk_erank: 'Track embeddings'
+        glb_erank: 'Global jet embedding'
+        trk_unif: 'Track embeddings'
+        glb_unif: 'Global jet embedding'
+      ylabel:
+        trk_erank: 'Effective rank'
+        glb_erank: 'Effective rank'
+        trk_unif: 'Uniformity'
+        glb_unif: 'Uniformity'
+      xlabel: 'Epoch'
+      star: 'Epoch of lowest mean validation cross-entropy'

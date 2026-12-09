@@ -1,0 +1,37 @@
+# matplotlib style of the paper figures (scripts/paper_fig_*.py, key `style:` of their configs).
+# Figures are drawn at their printed size (full text width = 6.5 in for the article layout), so these font sizes
+# are the sizes on paper: 8 pt labels, 7 pt ticks and legend.  Solid hairline grid, no top/right spines.
+rc:
+  font.size: 8
+  axes.titlesize: 8
+  axes.labelsize: 8
+  xtick.labelsize: 7
+  ytick.labelsize: 7
+  legend.fontsize: 7
+  legend.frameon: false
+  legend.handlelength: 1.8
+  legend.columnspacing: 1.2
+  axes.linewidth: 0.6
+  axes.edgecolor: '#4d4d4d'
+  axes.labelcolor: '#262626'
+  axes.titlepad: 4
+  axes.spines.top: false
+  axes.spines.right: false
+  axes.grid: true
+  axes.axisbelow: true
+  grid.color: '#e6e6e6'
+  grid.linewidth: 0.5
+  grid.linestyle: '-'
+  xtick.color: '#4d4d4d'
+  ytick.color: '#4d4d4d'
+  xtick.major.width: 0.6
+  ytick.major.width: 0.6
+  xtick.major.size: 2.5
+  ytick.major.size: 2.5
+  lines.linewidth: 1.2
+  lines.markersize: 4
+  errorbar.capsize: 2
+  mathtext.fontset: dejavusans
+  pdf.fonttype: 42                   # TrueType fonts in the PDF (text stays text; asked by most journals)
+  savefig.dpi: 300                   # the PNG; the PDF is vector
+  figure.dpi: 100
