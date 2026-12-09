@@ -330,3 +330,47 @@ anti-kt R = 0.4 (owner), now stated with `Cacciari:2008gp` (added to `refs.bib`,
 **Next.** Owner reads v2. Then choose cuts for the page budget (candidates: detector paragraph, tabular-literature
 paragraph, repeated JetSet2 text). Still pending: training-jet metrics + alignment script; C claims after the
 protocol-v1 runs.
+
+## 2026-12-04 — paper: back to v1, new outline, small_RC only (v3)
+
+**Done.**
+- `paper/paper_draft_v3.tex`: v1 restructured with the owner's outline (Introduction; Related work; Dataset;
+  Architecture and training: architecture, views and losses, evaluation metrics, pretraining strategies, downstream
+  strategies; Results: pretraining, strategies, latent space; Conclusions and outlook) + Appendix A (hyper-parameters).
+  v1 and v2 unchanged.
+  - Sections 1–4.3 written for small_RC (2 encoder blocks, track embedding 256, GN2-shaped aggregator 4 × 256 with
+    projection 128 + LayerNorm, GN2's head, 3.56 M). Abstract left as a TODO with its planned content.
+  - 4.3 = classification metrics (class-weighted val CE, D_b, WP 70/77/85, common vs per-run optimised fractions at
+    WP 77 against GN2 same data) + latent metrics (epoch-level, and per flavour on test at the best checkpoint, MAD
+    outlier rule).
+  - 4.4–5.3 filled from `2026-11_pretrain-saint-small` (small_RC) and `2026-12_downstream-saint-small` (D_small_RC),
+    numbers orange; normal_RC results (first campaign, four-way, label scan, lr search) removed.
+  - Kept from v2: anti-kt R = 0.4 + Cacciari:2008gp, GN2's labelling, GN2/UParT described and GN3 only cited,
+    TabTransformer = categorical columns only.
+  - Eight proposed paper figures as `\figtodo` with captions describing each proposal (model diagram; 3 × 3 pretraining
+    curves; strategy summary with val CE and rejection ratios to GN2; rejection vs b-efficiency; val CE vs epoch;
+    latent metrics vs epoch; geometry vs performance, one point per run; per-flavour geometry).
+- Checked statically (no TeX): 79 cited keys, none missing in `refs.bib`, all 75 of v1's still cited (+ Bommasani,
+  Cacciari, PyTorch, Lightning); braces and environments balanced; no undefined refs; ASCII only.
+
+**Decisions (owner).** v1's style over v2's; the paper's results come only from the small_RC experiments, later small_C
+and a smaller RC model; the paper figures are to be redesigned for publication (the current ones are for exploration).
+
+**Numbers** (small_RC, read from the run logs).
+- Pretraining, last epoch, seeds without spikes: P0 L_trk 2.50 / L_jet 2.98, track erank 162 (of 256), U −3.94,
+  jet-feature erank 62.6 (of 128), U −3.85; P1 L_trk 2.53 / L_jet 3.00 / L_JC 0.258, global erank 144, U −3.93;
+  P2 L_JC 0.244, jet-feature erank 1.0 (U 0.00), track erank 84 (U −0.17), global erank 126.
+- Downstream best val CE: see `plots/D_small_RC/by_dropout/cases.csv` (FT←P0 + dropout 0.6125 ± 0.0004, GN2 same data
+  0.6146 ± 0.0006, SC 0.6230 ± 0.0057). Best epochs: SC 7–11 of 40; FT←P0 + dropout 52–60 of 60.
+- FT←P0 + dropout, start → best epoch: track erank 157 → 97, U −3.94 → −0.53; global erank 134 → 53. FT←P1 + dropout
+  track erank 155 → 84 (moves further in rank but is worse): "the best model moves furthest" holds for U and the
+  global rank only.
+
+**Open questions.**
+- GN2's D_b uses f_c = 0.2, f_τ = 0.05 (GN2 paper); our common fractions use f_τ = 0.01 (GN2's c-tagging value).
+  Switch, or stop calling them "GN2's fractions".
+- Register token: in our GN2 reference (Salt config); is it in the published GN2?
+- Which proposed figures to build first; whether limitations stay in the conclusions (no Discussion section).
+
+**Next.** Owner reads v3 and picks the figures; then plot scripts (texts in YAML, cpu-all jobs) after go-on.
+
