@@ -6,7 +6,8 @@
 # - reference = GN2 trained on the same data (salt run_20261106_092332, CE only, 8 seeds), each seed's best checkpoint
 #   (lowest val_loss) scored by salt's own test step (slurm/gn2_scores.sh); the GN2 level in the plots is the mean
 #   ± std over its 8 seeds, all at GN2's fractions
-# - nominal = every model at GN2's fractions, f_c 0.2 and f_tau 0.01
+# - nominal = every model at GN2's b-tagging fractions, f_c 0.2 and f_tau 0.05 (GN2 paper, arXiv:2505.19689 p. 5;
+#   owner 2026-12-09, was 0.01, the f_tau of GN2's c-tagging discriminant)
 # - optimal = each run's own (f_c, f_tau), chosen on VALIDATION at WP 77: maximal c-rejection with light and tau
 #   rejection >= GN2's mean there; that one pair is then used at all three working points (one tagger per run)
 
@@ -51,9 +52,9 @@ arm_test_metrics:
     predictions:                           # one file per seed and split, written by slurm/gn2_scores.sh
       val: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/gn2_scores/seed_*/*__test_pp_output_val.h5
       test: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/gn2_scores/seed_*/*__test_pp_output_test.h5
-    fractions: {c: 0.2, tau: 0.01}
+    fractions: {c: 0.2, tau: 0.05}
 
-  nominal_fractions: {c: 0.2, tau: 0.01}
+  nominal_fractions: {c: 0.2, tau: 0.05}
   working_points: [0.70, 0.77, 0.85]
 
   # Per-run (f_c, f_tau) on val: max c-rejection at working_point with light and tau rejection >= floor_frac x GN2's

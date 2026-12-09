@@ -83,7 +83,7 @@ Pending.
 Test rejections (owner's choices 2026-12-04, `configs/test_metrics_D_small_RC.yaml`): light / c / tau rejection on
 test of all 84 runs at WP 70 / 77 / 85, each run at its best epoch, against GN2 trained on the same data (salt
 run_20261106_092332, 8 seeds, each seed's best checkpoint scored by salt's own test step: `slurm/gn2_scores.sh`).
-Two versions: every model at GN2's fractions (f_c 0.2, f_tau 0.01), and each run's own (f_c, f_tau) chosen on
+Two versions: every model at GN2's b-tagging fractions (f_c 0.2, f_tau 0.05), and each run's own (f_c, f_tau) chosen on
 validation at WP 77 (maximal c-rejection with light and tau rejection >= GN2's mean there), used at all three WPs.
 One 2-GPU job, `slurm/test_metrics_job.sh` (inference, GN2 scores, metrics, then the plots of both
 `plots_D_small_RC_*.yaml`, whose `c_rej_*` figures read `outputs/test_metrics/D_small_RC/per_run.csv`).

@@ -185,13 +185,13 @@ case_grid:
       off_scale: 'Mean above the range'
     summary_figures:                 # per summary figure: replaces keys of `summary`
       c_rej_70_gn2_fractions:
-        ylabel: "c-jet rejection at 70% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        ylabel: "c-jet rejection at 70% b-jet efficiency\n(f_c = 0.2, f_τ = 0.05)"
         mean: "{mean:.2f}\n± {std:.2f}"
       c_rej_77_gn2_fractions:
-        ylabel: "c-jet rejection at 77% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        ylabel: "c-jet rejection at 77% b-jet efficiency\n(f_c = 0.2, f_τ = 0.05)"
         mean: "{mean:.2f}\n± {std:.2f}"
       c_rej_85_gn2_fractions:
-        ylabel: "c-jet rejection at 85% b-jet efficiency\n(f_c = 0.2, f_τ = 0.01)"
+        ylabel: "c-jet rejection at 85% b-jet efficiency\n(f_c = 0.2, f_τ = 0.05)"
         mean: "{mean:.2f}\n± {std:.2f}"
       c_rej_70_optimised:
         ylabel: "c-jet rejection at 70% b-jet efficiency\n(f_c, f_τ optimised per run)"

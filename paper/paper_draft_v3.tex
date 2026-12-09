@@ -345,12 +345,10 @@ A cut on $D_b$ defines a working point by its $b$-jet efficiency $\varepsilon_b$
 $\tau$-jets is the inverse of their efficiency at that cut.
 Rejections are quoted on the test split at the 70\%, 77\% and 85\% working points, with the fractions set in two
 ways:
-(i) the same for every model, $f_c=0.2$ and $f_\tau=0.01$;
+(i) the same for every model, GN2's values for $D_b$~\cite{GN2}, $f_c=0.2$ and $f_\tau=0.05$;
 (ii) per run, on the validation split: the pair $(f_c,f_\tau)$, on a grid of step 0.002, that maximises the $c$-jet
 rejection at the 77\% working point under the condition that the light- and $\tau$-jet rejections are not lower
 than those of the reference; the same pair is then used at every working point, so that each run is one tagger.
-\note{GN2 uses $f_c=0.2$ and $f_\tau=0.05$ for $D_b$~\cite{GN2}; our common $f_\tau=0.01$ is GN2's value for the
-$c$-tagging discriminant. Switch (i) to 0.05, or call (i) ``common fractions'' and not ``GN2's''.}
 The reference is GN2 trained in Salt~\cite{Barr2025Salt} on the same 18.6 million jets, with the same inputs and the
 same class-weighted cross-entropy, without auxiliary tasks (8 seeds).
 Numbers are the mean and standard deviation over seeds; curves show the mean and its standard error.

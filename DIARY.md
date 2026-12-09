@@ -421,11 +421,12 @@ upload in `~/.cache/wandb` (115 GB on 12-09) and stages in `~/.local/share/wandb
   `superseded_quota_20261206/` (not deleted); packs 8284914–21 (small_C, 7) and 8284922–23 (controls, 2).
 - Test c-rejection of D_small_RC submitted first: job 8284685 (84 runs selected, 14 arms × 6).
 - Pending work committed by Claude at the owner's request (local, not pushed).
+- Common fractions switched to GN2's b-tagging values, f_c = 0.2, f_τ = 0.05 (was 0.01, the f_τ of GN2's c-tagging
+  D_c): GN2 paper arXiv:2505.19689v2 p. 5 (D_b: f_c 0.2, f_τ 0.05; D_c: f_b 0.3, f_τ 0.01). GN2's own fractions in
+  the test metrics, hence the floors of the per-run search, change with them. Edited before job 8284685 started;
+  paper v3 (i) updated and its note removed.
 
 **Open questions.**
-- "GN2's fractions" use f_τ = 0.01. The GN2 paper (arXiv:2505.19689v2, p. 5) sets f_c = 0.2, f_τ = 0.05 for D_b and
-  f_b = 0.3, f_τ = 0.01 for D_c; ATL-PHYS-PUB-2026-001 uses f_c = 0.2, f_τ = 0.1. A change needs only the CPU
-  `--metrics` step and the plots (the inference cache stays).
 - wandb's checkpoint copies will grow in `~/.cache/wandb` again (66 reruns).
 - `scripts/arm_test_metrics.py` is 368 lines (over ~300).
 
