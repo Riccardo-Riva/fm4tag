@@ -1,8 +1,7 @@
-# Jet aggregator (shared by pretrain + finetune): per constituent type, a
-# transformer over each jet's valid constituents (attention within the jet
-# only), then a masked mean-pool; the pooled vectors are concatenated with the
-# global projection into the jet embedding z_jet.  global_dim and const_dims
-# are injected at runtime from the encoders.
+# Jet aggregator: per constituent type, a transformer over each jet's
+# constituents (token width = the constituent embedding width), a masked mean
+# pool, concatenated with the jet-feature embedding.  global_dim and const_dims
+# are set at runtime from the encoders.
 _target_:     fm4tag.models.TransformerAggregator
 depth:        6
 heads:        4
@@ -10,5 +9,5 @@ dim_head:     64
 ff_mult:      4
 ff_dropout:   0.0
 attn_dropout: 0.0
-proj_dim:     null    # no per-track projection after the transformer
-final_norm:   false
+proj_dim:     null    # per-constituent projection after the transformer; null = none
+final_norm:   false   # LayerNorm after the projection

@@ -1,0 +1,42 @@
+# Per-object encoders: column and row (intersample) attention, the row
+# attention over the concatenated feature tokens; depth 2.
+
+global_encoder:
+  _target_: fm4tag.models.GlobalTransformerEncoder
+  dim:          16     # token width
+  proj_hidden:  null   # null: 2 × dim × n_tokens
+  proj_out:     64     # jet-feature embedding width
+  # num_features is set at runtime from the jet variables
+  layers:
+    - type:         rowcol
+      depth:        2
+      col_heads:    1
+      row_heads:    1
+      dim_head:     16
+      dim_row_head: 32     # row attention inner width = row_heads × dim_row_head
+      ff_mult:      2
+      attn_dropout: 0.0
+      ff_dropout:   0.0
+      row_mode:     concat     # concat: one attention over the N × dim concatenated tokens | per_token
+      row_qk_norm:  ${oc.select:row_qk_norm,false}  # the base's row_qk_norm
+
+constituents:
+  tracks:
+    _target_: fm4tag.models.Encoder
+    dim:              16     # token width
+    cont_embeddings:  MLP    # MLP | pos_singleMLP
+    proj_hidden:      256    # null: 3/4 × dim × n_tokens
+    proj_out:         128    # track embedding width; null: 1/2 × dim × n_tokens
+    # categories and num_continuous are set at runtime from the track variables
+    layers:
+      - type:         rowcol
+        depth:        2
+        col_heads:    1
+        row_heads:    4
+        dim_head:     16
+        dim_row_head: 32     # row attention inner width = row_heads × dim_row_head
+        ff_mult:      2
+        attn_dropout: 0.0
+        ff_dropout:   0.0
+        row_mode:     concat     # concat: one attention over the N × dim concatenated tokens | per_token
+        row_qk_norm:  ${oc.select:row_qk_norm,false}  # the base's row_qk_norm

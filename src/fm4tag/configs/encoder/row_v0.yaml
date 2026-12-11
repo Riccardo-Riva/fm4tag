@@ -1,22 +1,11 @@
-# ════════════════════════════════════════════════════════════════════════════
-# Encoder architecture — Row (row / intersample attention only).
-#
-# Selected via the parent config's defaults list, e.g.
-#   defaults: [{encoder: row_v0}, _self_]
-# or overridden on the CLI:  encoder=row_v0
-#
-# RowTransformer's head arg is `row_heads` and its head dim `dim_row_head`; it
-# has no column attention — so no `col_heads` or `dim_head`.
-#   type: row → RowTransformer(row_heads, dim_row_head, row_mode, ...)
-# `dim` and `nfeats` are injected at runtime.
-# ════════════════════════════════════════════════════════════════════════════
+# Per-object encoders: row (intersample) attention only; depth 4.
 
 global_encoder:
   _target_: fm4tag.models.GlobalTransformerEncoder
-  dim:          64    # token width — the backbone runs at this width
-  proj_hidden:  null  # null → auto (2 × dim × n_tokens)
-  proj_out:     64    # projector output width — head only, never the backbone
-  # num_features injected at runtime from variables.jets.inputs
+  dim:          64     # token width
+  proj_hidden:  null   # null: 2 × dim × n_tokens
+  proj_out:     64     # jet-feature embedding width
+  # num_features is set at runtime from the jet variables
   layers:
     - type:         row
       depth:        4
@@ -25,24 +14,24 @@ global_encoder:
       ff_mult:      1
       attn_dropout: 0.0
       ff_dropout:   0.0
-      row_mode:     per_token  # per_token | concat — see RowMixer
-      row_qk_norm:  ${oc.select:row_qk_norm,false}  # top-level switch
+      row_mode:     per_token  # per_token | concat
+      row_qk_norm:  ${oc.select:row_qk_norm,false}  # the base's row_qk_norm
 
 constituents:
   tracks:
     _target_: fm4tag.models.Encoder
-    dim:              64
+    dim:              64     # token width
     cont_embeddings:  MLP    # MLP | pos_singleMLP
-    proj_hidden:      256    # null → auto (3/4 × dim × n_tokens)
-    proj_out:         128     # null → auto (1/2 × dim × n_tokens)
-    # categories and num_continuous are injected at runtime from variables.tracks
+    proj_hidden:      256    # null: 3/4 × dim × n_tokens
+    proj_out:         128    # track embedding width; null: 1/2 × dim × n_tokens
+    # categories and num_continuous are set at runtime from the track variables
     layers:
-      - type:          row
-        depth:         4
-        row_heads:     4
-        dim_row_head:  64
-        ff_mult:       1
-        attn_dropout:  0.0
-        ff_dropout:    0.0
-        row_mode:      per_token  # per_token | concat — see RowMixer
-        row_qk_norm:   ${oc.select:row_qk_norm,false}  # top-level switch
+      - type:         row
+        depth:        4
+        row_heads:    4
+        dim_row_head: 64
+        ff_mult:      1
+        attn_dropout: 0.0
+        ff_dropout:   0.0
+        row_mode:     per_token  # per_token | concat
+        row_qk_norm:  ${oc.select:row_qk_norm,false}  # the base's row_qk_norm

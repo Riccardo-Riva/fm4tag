@@ -1,0 +1,13 @@
+# Jet aggregator: per constituent type, a transformer over each jet's
+# constituents (token width = the constituent embedding width), a masked mean
+# pool, concatenated with the jet-feature embedding.  global_dim and const_dims
+# are set at runtime from the encoders.
+_target_:     fm4tag.models.TransformerAggregator
+depth:        4
+heads:        4
+dim_head:     32
+ff_mult:      1
+ff_dropout:   0.0
+attn_dropout: 0.0
+proj_dim:     64      # per-constituent projection after the transformer; null = none
+final_norm:   true    # LayerNorm after the projection

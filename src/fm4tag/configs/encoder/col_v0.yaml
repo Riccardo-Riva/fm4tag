@@ -1,22 +1,11 @@
-# ════════════════════════════════════════════════════════════════════════════
-# Encoder architecture — Col (column / within-sample attention only).
-#
-# Selected via the parent config's defaults list, e.g.
-#   defaults: [{encoder: col_v0}, _self_]
-# or overridden on the CLI:  encoder=col_v0
-#
-# ColTransformer's head arg is `heads` (not `col_heads`), and it has no row
-# attention — so no `row_heads` or `dim_row_head`.
-#   type: col → ColTransformer(heads, dim_head, ...)
-# `dim` is injected at runtime.
-# ════════════════════════════════════════════════════════════════════════════
+# Per-object encoders: column attention only (within each object); depth 4.
 
 global_encoder:
   _target_: fm4tag.models.GlobalTransformerEncoder
-  dim:          64    # token width — the backbone runs at this width
-  proj_hidden:  null  # null → auto (2 × dim × n_tokens)
-  proj_out:     64    # projector output width — head only, never the backbone
-  # num_features injected at runtime from variables.jets.inputs
+  dim:          64     # token width
+  proj_hidden:  null   # null: 2 × dim × n_tokens
+  proj_out:     64     # jet-feature embedding width
+  # num_features is set at runtime from the jet variables
   layers:
     - type:         col
       depth:        4
@@ -29,16 +18,16 @@ global_encoder:
 constituents:
   tracks:
     _target_: fm4tag.models.Encoder
-    dim:              128
+    dim:              128    # token width
     cont_embeddings:  MLP    # MLP | pos_singleMLP
-    proj_hidden:      256    # null → auto (3/4 × dim × n_tokens)
-    proj_out:         128     # null → auto (1/2 × dim × n_tokens)
-    # categories and num_continuous are injected at runtime from variables.tracks
+    proj_hidden:      256    # null: 3/4 × dim × n_tokens
+    proj_out:         128    # track embedding width; null: 1/2 × dim × n_tokens
+    # categories and num_continuous are set at runtime from the track variables
     layers:
-      - type:          col
-        depth:         4
-        heads:         2
-        dim_head:      32
-        ff_mult:       1
-        attn_dropout:  0.0
-        ff_dropout:    0.0
+      - type:         col
+        depth:        4
+        heads:        2
+        dim_head:     32
+        ff_mult:      1
+        attn_dropout: 0.0
+        ff_dropout:   0.0

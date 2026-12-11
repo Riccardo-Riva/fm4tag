@@ -394,6 +394,18 @@ and a smaller RC model; the paper figures are to be redesigned for publication (
   sc s4242, sc s4242424, fr_p0_d02 s424242.
 - Overview decks `slides/overview.pptx` and `slides/overview_google_16x9.pptx` (pretraining techniques, the 7
   downstream trainings (+ dropout), the four models).
+- New model smaller_RC (12-09, not trained yet): `saint_smaller_RC.yaml` + `encoder/rowcol_concat_v2_smaller.yaml` +
+  `aggregator/transformer_v2_smaller.yaml` (head `mlp_v1_small` reused). Owner: halve every embedding whose effective
+  rank is logged: jet-feature projection 128 → 64, track projection 256 → 128 (= aggregator width), aggregator
+  per-track projection 128 → 64, so z_jet 256 → 128. Claude's choices, to confirm: aggregator 4 heads × 32 (per-head
+  width kept, inner = token width), track projector hidden 256 kept, encoder backbone and GN2's head unchanged.
+  2.10 M parameters (small_RC 3.56 M); the encoder backbone, where most of the compute is, is small_RC's.
+  `tests/test_config_layout.py`: 82 passed (14 on the new base).
+- Config comments cleaned (owner, 12-10): every file in `src/fm4tag/configs/` keeps a 1-2 line header and short
+  "what" comments on non-obvious keys or code requirements; references to other configs and models, stages,
+  dates, names, measurements, history and GN2 comparisons removed (the 27 tracked files: 1,553 → 1,080 lines). Every file parses to
+  the same content as before (checked file by file), so runs composing from it are unchanged; layout tests 82
+  passed. New CLAUDE.md rule under Code conventions.
 
 **Failure.** 66 runs ended `failed` with `OSError: [Errno 122] Disk quota exceeded` (12-05 22:31 → 12-06 16:38): the
 home quota. `logger.wandb.log_model: true` uploads checkpoints, and with the `stable_checkpoint` callback (save_top_k
@@ -428,6 +440,10 @@ upload in `~/.cache/wandb` (115 GB on 12-09) and stages in `~/.local/share/wandb
 
 **Open questions.**
 - wandb's checkpoint copies will grow in `~/.cache/wandb` again (66 reruns).
+- c-rejection job 8284685 done 12-09 20:08 (84 runs + 8 GN2 seeds, f_τ 0.05, 12 figures). The optimised fractions
+  sit on the search grid's upper edge in 44 of 84 runs (21 at f_c 0.148 of fc_max 0.15, 16 at f_τ 0.118 of
+  ftau_max 0.12): the box is too small (it is even below GN2's own f_c 0.2), so the optimised figures understate
+  c-rejection; widen it and rerun `--metrics` (CPU, inference cached). 12 runs infeasible: all fr_p1_d02 and fr_p2_d02.
 - `scripts/arm_test_metrics.py` is 368 lines (over ~300).
 
 **Next.** c-rejection plots of D_small_RC (job 8284685) → the reruns (~1–1.5 days) → same plots and test metrics for

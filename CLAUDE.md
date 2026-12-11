@@ -26,6 +26,7 @@ Built step by step together with the user, who wants to understand and review ev
 ## Code conventions
 - Google-style docstrings (`Args`, `Returns`, `Raises`) and type hints on public functions.
 - Comments are short and explain *why*. Do not reference the reference repos, and do not mention the specifics of the hardware we develop on, anywhere in the codebase.
+- Config files only specify: no notes on runs or decisions, no references to other configs, stages or dates; a comment only says what a non-obvious key means or what the code requires.
 - Do not restate in this file what the linter or formatter already enforces.
 
 ## Simplicity rules

@@ -1,0 +1,117 @@
+# smaller_RC: per-object encoders with column and row (intersample) attention,
+# transformer aggregator, MLP head.
+#
+#   fm4tag --config-name=saint_smaller_RC arm=pretrain | arm=scratch
+#   fm4tag --config-name=saint_smaller_RC arm=finetune | arm=frozen  encoder_ckpt=<ckpt>
+
+defaults:
+  - data: split_152051
+  - encoder: rowcol_concat_v2_smaller
+  - aggregator: transformer_v2_smaller
+  - head: mlp_v1_small
+  - views: cutmix_mixup
+  - callbacks: default_monitors   # default | default_monitors | smoke
+  - logger: csv_wandb             # csv_wandb | csv
+  - arm: scratch                  # pretrain | scratch | finetune | frozen
+  - hpo: tpe                      # read by fm4tag-hpo only
+  - _self_
+
+# ── Run control ─────────────────────────────────────────────────────────────
+action: fit                      # fit | test | predict
+seed:   42
+experiment_name: saint_smaller_RC
+output_dir: outputs
+float32_matmul_precision: high   # highest | high | medium
+ckpt_path: null                  # checkpoint to resume fit from, or to test / predict
+
+# ── Intersample attention ───────────────────────────────────────────────────
+# Jets per row-attention chunk: a jet and its tracks attend only within their
+# chunk of the batch, in training and at inference; null = the whole batch.
+chunk_size: 512
+row_qk_norm: true                # RMS-normalise the row attention's queries and keys
+
+# ── DataModule ──────────────────────────────────────────────────────────────
+datamodule:
+  batch_size:      12800         # jets per rank and step; a multiple of chunk_size
+  num_workers:     10
+  prefetch_factor: 2
+  pin_memory:      true
+  persistent_workers: true
+  reads_per_batch: 8             # random contiguous row spans per batch; 1 = one slice
+  seed:            ${seed}
+  train_max_rows:  null          # train on the first N rows only; null = all
+
+# ── Pretraining module (phase: pretrain) ────────────────────────────────────
+# loss_weights multiply each component's loss; 0 disables the component.
+pretrain:
+  _target_: fm4tag.modules.PretrainModule
+
+  global_object: ${global_object}
+  constituent_objects: ${constituent_objects}
+
+  loss_weights:
+    contrastive:     1.0   # per-object embeddings
+    denoising_cat:   0.0   # categorical reconstruction (constituents only)
+    denoising_con:   0.0   # continuous reconstruction
+    jet_contrastive: 0.0   # aggregator output
+
+  contrastive_loss:
+    _target_: fm4tag.losses.MultiViewSupConLoss
+    temperature:          0.1
+    loss_type:            out     # out | in (SupCon's L_out / L_in)
+    include_pos_in_denom: true
+    include_same_view_negatives: false
+
+  jet_contrastive_loss:
+    _target_: fm4tag.losses.MultiViewSupConLoss
+    temperature:          0.1
+    loss_type:            out
+    include_pos_in_denom: true
+    include_same_view_negatives: false
+
+  chunk_size:   ${chunk_size}
+
+# ── Fine-tuning module (phase: finetune) ────────────────────────────────────
+use_class_weights: false   # true: per-class CE weights from class_dict_path (replaces class_weights)
+
+finetune:
+  _target_: fm4tag.modules.FinetuneModule
+
+  global_object: ${global_object}
+  constituent_objects: ${constituent_objects}
+
+  loss_weights:
+    cross_entropy:   1.0   # head output
+    jet_contrastive: 0.0   # aggregator output
+
+  jet_contrastive_loss:
+    _target_: fm4tag.losses.MultiViewSupConLoss
+    temperature:          0.1
+    loss_type:            out
+    include_pos_in_denom: true
+    include_same_view_negatives: false
+
+  class_weights: null      # explicit per-class CE weights, e.g. [1.0, 2.3, 1.1, 0.9]
+  backbone_lr:  null       # lr of the parts loaded from encoder_ckpt; null = optimizer.lr
+  chunk_size:   ${chunk_size}
+
+# ── Optimiser (AdamW) and lr schedule, passed to the module that runs ───────
+optimizer:
+  lr:            3.0e-4
+  weight_decay:  5.962613854843877e-05
+  schedule:      wsd       # wsd: warmup, constant, linear decay to 0 | cosine
+  warmup_frac:   0.02
+  warmup_epochs: null      # warmup length in epochs; replaces warmup_frac when set
+  decay_frac:    0.2       # wsd: fraction of the steps spent decaying
+
+# ── Trainer ─────────────────────────────────────────────────────────────────
+trainer:
+  max_epochs:         40
+  accelerator:        gpu
+  devices:            1
+  precision:          "bf16-mixed"
+  log_every_n_steps:  100
+  use_distributed_sampler: false   # must stay false: the batch sampler shards across ranks itself
+
+profiler:
+  _target_: lightning.pytorch.profilers.SimpleProfiler

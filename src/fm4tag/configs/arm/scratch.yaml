@@ -1,12 +1,11 @@
 # @package _global_
-# SC: the whole tagger trained from random init; every part at optimizer.lr.
-#
-# Every arm sets the same keys.
+# From scratch: the whole tagger from random initialisation, every part at
+# optimizer.lr.
 phase: finetune
 
 encoder_ckpt:         null
 require_encoder_ckpt: false
-load_aggregator:      auto
+load_aggregator:      auto   # auto: only if the pretraining trained it | true | false
 
 finetune:
   freeze_encoders:   false

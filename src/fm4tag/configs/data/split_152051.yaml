@@ -1,14 +1,6 @@
 # @package _global_
-# ════════════════════════════════════════════════════════════════════════════
-# Dataset: the disjoint split of the 251112_152051 preprocessing, by
-# eventNumber % 100 — pretrain 0-63 (39.7M jets), train 64-93 (18.6M),
-# val 94-96 and test 97-99 (1.86M each).  Never mix with 112022.
-#
-# The dataset only (files, objects, variables); how it is read (batch size,
-# workers, ...) is the base config's `datamodule` block.  Top-level keys
-# (@package _global_), because the runner and the analysis scripts read them
-# there (cfg.variables, cfg.global_object, ...).
-# ════════════════════════════════════════════════════════════════════════════
+# Dataset: preprocessing 251112_152051, split by eventNumber % 100: pretrain
+# 0-63 (39.7M jets), train 64-93 (18.6M), val 94-96 and test 97-99 (1.86M each).
 
 base_path: /storage3/DSIP/rriva/datasets/transforming-jet-flavor/data_parallel_preprocess_251112_152051
 
@@ -68,9 +60,8 @@ variables:
         numberOfPixelSplitHits:                   [0,1,2,3,4,5,6,7,8,9,10,11]
         numberOfSCTSharedHits:                    [0,1,2,3]
 
-# ── DataModule: the dataset half (the reading half is in the base config) ───
-# Instantiated with _convert_='all'; for pretraining the runner passes
-# train_dataset_path=pretrain_dataset_path.
+# ── DataModule: files and variables ───────────────────────────────────────
+# Pretraining reads pretrain_dataset_path as its training set.
 datamodule:
   _target_: fm4tag.datamodules.CatConDataModule
   train_dataset_path:  ${train_dataset_path}

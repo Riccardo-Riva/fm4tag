@@ -24,7 +24,8 @@ Optuna HPO — is driven by Hydra configs: one base config per model
 ([`default.yaml`](src/fm4tag/configs/default.yaml) = normal_RC, i.e. model B;
 [`saint_normal_C.yaml`](src/fm4tag/configs/saint_normal_C.yaml),
 [`saint_small_RC.yaml`](src/fm4tag/configs/saint_small_RC.yaml),
-[`saint_small_C.yaml`](src/fm4tag/configs/saint_small_C.yaml)) built from the
+[`saint_small_C.yaml`](src/fm4tag/configs/saint_small_C.yaml),
+[`saint_smaller_RC.yaml`](src/fm4tag/configs/saint_smaller_RC.yaml)) built from the
 config groups in [`configs/`](src/fm4tag/configs) (data, arm, encoder,
 aggregator, head, views, callbacks, logger, hpo), overridable on the command
 line.

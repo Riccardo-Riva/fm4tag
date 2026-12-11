@@ -53,6 +53,7 @@ One **base config per model** in [configs/](../src/fm4tag/configs/):
 | normal_C | [saint_normal_C.yaml](../src/fm4tag/configs/saint_normal_C.yaml) | `col_v0_normal` | `transformer_v0`, `mlp` |
 | small_RC (SAINT-small) | [saint_small_RC.yaml](../src/fm4tag/configs/saint_small_RC.yaml) | `rowcol_concat_v1_small` | `transformer_v1_small`, `mlp_v1_small` |
 | small_C | [saint_small_C.yaml](../src/fm4tag/configs/saint_small_C.yaml) | `col_v1_small` | `transformer_v1_small`, `mlp_v1_small` |
+| smaller_RC | [saint_smaller_RC.yaml](../src/fm4tag/configs/saint_smaller_RC.yaml) | `rowcol_concat_v2_smaller` | `transformer_v2_smaller`, `mlp_v1_small` |
 
 RC = column + row (intersample) steps in the encoder; C = column steps only.  A base selects
 one option of each config group and holds the training settings; it never
@@ -65,8 +66,8 @@ file; a new variant of a part is a new option file in its group.
 |---|---|---|
 | `data/` | `split_152051` | files, objects, `variables`, the dataset half of `datamodule` |
 | `arm/` | `pretrain` `scratch` `finetune` `frozen` | `phase`, `encoder_ckpt`, freezing / unfreeze epoch (+ gradient clipping for pretraining) |
-| `encoder/` | `rowcol_concat_v0` (model B) `rowcol_concat_v1_small` (SAINT-small: depth 2, track projector 256) `col_v1_small` (SAINT-small without the row steps) `col_v0_normal` (model B without the row steps) `rowcol_v0` `col_v0` `row_v0` | `encoder`: one encoder per object |
-| `aggregator/` | `transformer_v0` (model B) `transformer_v1_small` (GN2-like: 8×32 heads, projection 128 + LayerNorm) | `aggregator` |
+| `encoder/` | `rowcol_concat_v0` (model B) `rowcol_concat_v1_small` (SAINT-small: depth 2, track projector 256) `rowcol_concat_v2_smaller` (smaller_RC: small_RC's with the embeddings halved, jets 64, tracks 128) `col_v1_small` (SAINT-small without the row steps) `col_v0_normal` (model B without the row steps) `rowcol_v0` `col_v0` `row_v0` | `encoder`: one encoder per object |
+| `aggregator/` | `transformer_v0` (model B) `transformer_v1_small` (GN2-like: 8×32 heads, projection 128 + LayerNorm) `transformer_v2_smaller` (the same at width 128: 4×32 heads, projection 64) | `aggregator` |
 | `head/` | `mlp` (model B) `mlp_v1_small` (GN2's 128 → 64 → 32) | `head` (finetune only) |
 | `views/` | `cutmix_mixup` | `lambda`, `views` (augmentation pipelines, both phases) |
 | `callbacks/` | `default` `default_monitors` `smoke` | `callbacks`, `callbacks_finetune` |
