@@ -448,3 +448,35 @@ upload in `~/.cache/wandb` (115 GB on 12-09) and stages in `~/.local/share/wandb
 
 **Next.** c-rejection plots of D_small_RC (job 8284685) → the reruns (~1–1.5 days) → same plots and test metrics for
 small_C and the controls.
+
+## 2026-12-11 — run health, the aggregator learning rate confound
+
+**Done.**
+- Health check of `experiments/2026-12_downstream-saint-small/outputs/` (status, one `version_0`, all epochs, finite
+  losses, checkpoints, stderr): D_small_C 84/84 healthy, D_small_RC 84/84, D_small_RC_rnd 16/30 done and healthy
+  (8 running, fr_rnd not started). One stuck small_C seed: `sc_d02__s4242` sits at val CE ~0.658 for ~20 epochs,
+  best 0.6356 (other five ~0.620).
+- Learning rates checked in the code and in the logged `lr-AdamW/*` series: every cell of both models uses
+  `optimizer.lr=1e-3` (head and fresh parts) and `finetune.backbone_lr=1e-4` (parts loaded from `encoder_ckpt`). The
+  aggregator is loaded only if the pretraining trained it (`load_aggregator: auto`): P0 did not, P1/P2 did. So the
+  aggregator trains at 1e-3 in sc, ft_p0, fr_p0, ft_rnd_enc, fr_rnd and at 1e-4 in ft_p1, ft_p2, fr_p1, fr_p2,
+  ft_rnd_all: the downstream comparison of P0 vs P1/P2 also changes the aggregator's lr by 10×.
+
+**Numbers** (best val CE, D_small_RC_rnd_20261204_112705, 12-11, mean ± sd over seeds). The rnd pair loads random,
+untrained weights, so only the aggregator's lr differs: ft_rnd_enc (aggregator 1e-3) 0.6188 ± 0.0007 (6) vs
+ft_rnd_all (aggregator 1e-4) 0.6245 (2 finished; 4 running at 0.624-0.625); with dropout 0.6270 ± 0.0029 (6) vs
+0.6999 (2). Same direction and size as the gaps read as pretraining effects (small_RC: ft_p0_d02 0.6125 vs ft_p1_d02
+0.6568; fr_p0_d02 0.6698 vs fr_p1_d02 0.7360, fr_p2_d02 0.7638).
+
+**Decisions (owner, 12-11).**
+- Option 1 of three (vs a per-arm lr sweep, or keeping the numbers with a caveat): the aggregator trains at 1e-3 in
+  every downstream arm; encoders stay at 1e-4 when loaded (frozen in the frozen arm). Rerun the cells that load an
+  aggregator (ft_p1, ft_p2, fr_p1, fr_p2, ft_rnd_all, with and without dropout), small_RC and small_C.
+
+**Open questions.**
+- Owner's doubt, for the future: by choosing 1e-3 for the aggregator in all downstream tasks we focus on tagging
+  performance. That is not entirely what we want: the effective-rank plots of ft_p0 show that with lr 1e-3 we lose
+  a bit of what was learned in pretraining. A fair comparison of the downstream tagging is not the same thing as
+  measuring how much of the pretrained representation survives fine-tuning.
+
+**Next.** Knob for the loaded aggregator's lr (code + tests, owner review) → cells for the reruns → launch after go-on.
