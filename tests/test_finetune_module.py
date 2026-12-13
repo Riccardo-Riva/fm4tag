@@ -476,6 +476,111 @@ def test_param_groups_follow_pretrained_parts(
     ) - _n_params(trainable(pretrained))
 
 
+@pytest.mark.parametrize(
+    'parts',
+    [(), ('encoders',), ('aggregator',), ('encoders', 'aggregator')],
+)
+def test_aggregator_lr_gives_the_aggregator_its_own_group(
+    encoders, aggregator, head, two_views, parts
+):
+    """With aggregator_lr the aggregator, loaded or not, trains at that lr; the
+    encoders keep backbone_lr if loaded and train with the head if not."""
+    module = _make_module(
+        encoders,
+        aggregator,
+        head,
+        two_views,
+        backbone_lr=1e-5,
+        aggregator_lr=2e-3,
+        pretrained_parts=parts,
+    )
+    _attach_trainer(module)
+    groups = {
+        g['name']: g for g in module.configure_optimizers()['optimizer'].param_groups
+    }
+    trainable = lambda m: [p for p in m.parameters() if p.requires_grad]  # noqa: E731
+    n = lambda m: _n_params(trainable(m))  # noqa: E731
+
+    assert groups['aggregator']['initial_lr'] == pytest.approx(2e-3)
+    assert _n_params(groups['aggregator']['params']) == n(module.aggregator)
+    assert groups['head']['initial_lr'] == pytest.approx(1e-3)
+    if 'encoders' in parts:
+        assert sorted(groups) == ['aggregator', 'backbone', 'head']
+        assert groups['backbone']['initial_lr'] == pytest.approx(1e-5)
+        assert _n_params(groups['backbone']['params']) == n(module.backbone)
+        assert _n_params(groups['head']['params']) == n(module.head)
+    else:
+        assert sorted(groups) == ['aggregator', 'head']
+        assert _n_params(groups['head']['params']) == n(module.head) + n(
+            module.backbone
+        )
+
+
+def test_aggregator_lr_none_keeps_the_old_groups(encoders, aggregator, head, two_views):
+    """aggregator_lr=None reproduces the groups of a module built without it."""
+    kwargs = dict(backbone_lr=1e-5, pretrained_parts=('encoders', 'aggregator'))
+    old = _make_module(encoders, aggregator, head, two_views, **kwargs)
+    new = _make_module(
+        encoders, aggregator, head, two_views, aggregator_lr=None, **kwargs
+    )
+    summary = []
+    for module in (old, new):
+        _attach_trainer(module)
+        opt = module.configure_optimizers()['optimizer']
+        summary.append(
+            [
+                (g['name'], g['initial_lr'], _n_params(g['params']))
+                for g in opt.param_groups
+            ]
+        )
+    assert summary[0] == summary[1]
+    assert [name for name, _, _ in summary[0]] == ['backbone', 'head']
+
+
+def test_loaded_aggregator_with_aggregator_lr_follows_the_head_schedule(
+    encoders, aggregator, head, two_views
+):
+    """No staged unfreeze for the aggregator group: its lr factor equals the
+    head's at every step, while the loaded encoders wait for their unfreeze."""
+    module = _make_module(
+        encoders,
+        aggregator,
+        head,
+        two_views,
+        backbone_lr=1e-4,
+        aggregator_lr=1e-3,
+        unfreeze_at_epoch=2,
+        schedule='wsd',
+        warmup_epochs=1,
+        pretrained_parts=('encoders', 'aggregator'),
+    )
+    _attach_trainer(module, steps=100, max_epochs=10)
+    curves = _lr_curves(module, 100)
+    assert curves['aggregator'] == pytest.approx(curves['head'])
+    assert curves['aggregator'][0] > 0.0
+    assert curves['backbone'][:20] == [0.0] * 20  # held until epoch 2 == step 20
+    assert curves['backbone'][20] > 0.0
+
+
+def test_frozen_encoders_with_aggregator_lr(encoders, aggregator, head, two_views):
+    module = _make_module(
+        encoders,
+        aggregator,
+        head,
+        two_views,
+        backbone_lr=1e-4,
+        aggregator_lr=1e-3,
+        freeze_encoders=True,
+        pretrained_parts=('encoders', 'aggregator'),
+    )
+    _attach_trainer(module)
+    opt = module.configure_optimizers()['optimizer']
+    assert [g['name'] for g in opt.param_groups] == ['head', 'aggregator']
+    assert _n_params(opt.param_groups[0]['params']) == _n_params(
+        module.head.parameters()
+    )
+
+
 def test_unknown_pretrained_part_raises(encoders, aggregator, head, two_views):
     with pytest.raises(ValueError, match='pretrained_parts'):
         _make_module(encoders, aggregator, head, two_views, pretrained_parts=['head'])

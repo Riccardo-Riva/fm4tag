@@ -60,6 +60,8 @@ width 256, projection 128 + LayerNorm, mean pool) and head (128 → 64 → 32). 
 | `D_small_RC_20261202_120200` | `configs/D_small_RC.cells`, `CONFIG=saint_small_RC`, 14 cells × 6 seeds = 84 runs, packs 7979179–89 (10 × 2 GPUs), 2 runs per card (launch command in the cells header) |
 | `D_small_C_20261204_112700` | `configs/D_small_C.cells`, `CONFIG=saint_small_C`: the same 14 cells (60-epoch dropout cells first), small_C's checkpoints, 84 runs, packs 8145396–400 (5 × 2 GPUs); 52 failed runs rerun in packs 8284914–21 |
 | `D_small_RC_rnd_20261204_112705` | `configs/D_small_RC_rnd.cells`, `CONFIG=saint_small_RC`, 5 cells × 6 seeds = 30 runs, packs 8145401–04 (4 × 2 GPUs); 14 failed runs rerun in packs 8284922–23 |
+| `D_small_RC_alr3_20261211_113832` | `configs/D_small_RC_alr3.cells`, `CONFIG=saint_small_RC`: the 10 cells that load an aggregator (ft/fr_p1, ft/fr_p2, ft_rnd_all, ± dropout) with `finetune.aggregator_lr=1e-3`, 60 runs, packs 8755145–48 (4 × 2 GPUs) |
+| `D_small_C_alr3_20261211_113836` | `configs/D_small_C_alr3.cells`, `CONFIG=saint_small_C`: the same 8 cells without the rnd control, 48 runs, packs 8755149–52 (4 × 2 GPUs) |
 
 Before launch: every cell composed with `saint_small_RC` (resolved epochs, `stable.ckpt` epoch, lr, backbone lr,
 schedule, clipping, class weights, freezing, early stopping off, checkpoint monitor, which parts load from which

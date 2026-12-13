@@ -32,7 +32,8 @@ hook for each), but the pretrained param group is held at ``lr=0`` until
 ``unfreeze_at_epoch`` and then ramps onto the head's cosine schedule.
 ``unfreeze_at_epoch=0`` trains everything from step 0; ``>= max_epochs`` keeps
 the pretrained parts at lr=0 for the whole run.  Parts that start from random
-init train in the head group.  ``freeze_encoders`` is the real freeze of the
+init train in the head group.  ``aggregator_lr`` takes the aggregator out of
+both: its own group at that lr on the head's schedule, loaded or not.  ``freeze_encoders`` is the real freeze of the
 encoders (+ projectors): no gradient, no backward, eval mode.  The encoders are
 stored as
 ``self.backbone``.  (This replaces the old ``PretrainedFinetuning`` callback,
@@ -90,6 +91,10 @@ class FinetuneModule(L.LightningModule):
         backbone_lr:  Base learning rate of the pretrained parts (encoders +
                       aggregator); ``None`` → same as ``lr``.  Held at 0 until
                       ``unfreeze_at_epoch``, then follows the cosine schedule.
+        aggregator_lr: Base learning rate of the aggregator, loaded or not, in
+                      its own param group on the head's schedule (no staged
+                      unfreeze).  ``None`` → the aggregator trains at
+                      ``backbone_lr`` if loaded, with the head if not.
         weight_decay: AdamW weight decay.
         warmup_frac:  Fraction of total steps for linear LR warmup before
                       cosine annealing.
@@ -135,6 +140,7 @@ class FinetuneModule(L.LightningModule):
         class_weights: Sequence[float] | None = None,
         lr: float = 1e-4,
         backbone_lr: float | None = None,
+        aggregator_lr: float | None = None,
         weight_decay: float = 1e-5,
         warmup_frac: float = 0.1,
         warmup_epochs: float | None = None,
@@ -189,6 +195,7 @@ class FinetuneModule(L.LightningModule):
 
         self.lr = lr
         self.backbone_lr = backbone_lr if backbone_lr is not None else lr
+        self.aggregator_lr = aggregator_lr
         self.weight_decay = weight_decay
         self.warmup_frac = warmup_frac
         self.warmup_epochs = warmup_epochs
@@ -454,21 +461,33 @@ class FinetuneModule(L.LightningModule):
         # head's cosine schedule.  (AdamW at lr=0 is a true freeze — both the
         # gradient step and decoupled weight decay scale by lr.)
         # Pretrained parts → 'backbone' group; randomly initialised ones train
-        # with the head.  Frozen params (reconstructors, frozen encoders) are
-        # left out.
+        # with the head; with `aggregator_lr` set the aggregator has its own
+        # group, so every arm can train it alike whatever it starts from.
+        # Frozen params (reconstructors, frozen encoders) are left out.
+        own_aggregator = self.aggregator_lr is not None
+        parts = [('encoders', self.backbone)]
+        if not own_aggregator:
+            parts.append(('aggregator', self.aggregator))
         pretrained_params, fresh_params = [], list(self.head.parameters())
-        for name, part in (
-            ('encoders', self.backbone),
-            ('aggregator', self.aggregator),
-        ):
+        for name, part in parts:
             params = [p for p in part.parameters() if p.requires_grad]
             if name in self.pretrained_parts:
                 pretrained_params += params
             else:
                 fresh_params += params
         # 'name' labels the LearningRateMonitor series (lr-AdamW/backbone,
-        # lr-AdamW/head) so the staged unfreeze is visible in the logs.
+        # lr-AdamW/head, lr-AdamW/aggregator) so each group's lr is in the logs.
         groups = [{'params': fresh_params, 'lr': self.lr, 'name': 'head'}]
+        if own_aggregator:
+            groups.append(
+                {
+                    'params': [
+                        p for p in self.aggregator.parameters() if p.requires_grad
+                    ],
+                    'lr': self.aggregator_lr,
+                    'name': 'aggregator',
+                }
+            )
         if pretrained_params:
             groups.insert(
                 0,
@@ -520,7 +539,9 @@ class FinetuneModule(L.LightningModule):
                 return min(own, head_factor(step))
             return head_factor(step)  # cosine: joins the head curve at once
 
-        factors = [backbone_factor, head_factor] if pretrained_params else [head_factor]
+        factors = [
+            backbone_factor if g['name'] == 'backbone' else head_factor for g in groups
+        ]
         scheduler = LambdaLR(optimizer, lr_lambda=factors)
         return {
             'optimizer': optimizer,

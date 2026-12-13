@@ -93,6 +93,8 @@ finetune:
 
   class_weights: null      # explicit per-class CE weights, e.g. [1.0, 2.3, 1.1, 0.9]
   backbone_lr:  null       # lr of the parts loaded from encoder_ckpt; null = optimizer.lr
+  aggregator_lr: null      # lr of the aggregator, loaded or not, on the head's schedule;
+                           # null = backbone_lr if loaded, optimizer.lr if not
   chunk_size:   ${chunk_size}
 
 # ── Optimiser (AdamW) and lr schedule, passed to the module that runs ───────

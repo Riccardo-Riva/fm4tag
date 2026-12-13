@@ -1,7 +1,7 @@
 # @package _global_
 # Frozen: start from a pretraining checkpoint with the encoders and their
-# projectors frozen; the aggregator (a loaded one at finetune.backbone_lr) and
-# the head train.
+# projectors frozen; the aggregator (a loaded one at finetune.backbone_lr unless
+# finetune.aggregator_lr is set) and the head train.
 phase: finetune
 
 encoder_ckpt:         null   # pretraining checkpoint; required

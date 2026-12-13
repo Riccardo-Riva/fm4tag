@@ -479,4 +479,12 @@ ft_rnd_all (aggregator 1e-4) 0.6245 (2 finished; 4 running at 0.624-0.625); with
   a bit of what was learned in pretraining. A fair comparison of the downstream tagging is not the same thing as
   measuring how much of the pretrained representation survives fine-tuning.
 
-**Next.** Knob for the loaded aggregator's lr (code + tests, owner review) → cells for the reruns → launch after go-on.
+- Owner chose schedule A: with `finetune.aggregator_lr` set the aggregator, loaded or not, has its own param group at
+  that lr on the head's schedule from step 0 (no staged unfreeze); the loaded encoders keep backbone_lr and the
+  unfreeze. `null` (default in every base) = the old groups, so old configs, runs and checkpoints are unchanged.
+- Launched (owner's go, 12-11): `D_small_RC_alr3_20261211_113832` (10 cells × 6 seeds, packs 8755145–48) and
+  `D_small_C_alr3_20261211_113836` (8 cells × 6, packs 8755149–52); cells = the old lines + `finetune.aggregator_lr=1e-3`,
+  suffix `_alr3`. Code: working tree on top of 0a89f4f, with the aggregator_lr change staged, not committed.
+
+**Next.** Check the first epochs (`lr-AdamW/aggregator` = 1e-3, finite losses); when done, the alr3 cells vs the old
+loaded-aggregator cells and vs ft_p0 / fr_p0, val CE curves + test rejections.
