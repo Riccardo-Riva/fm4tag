@@ -485,6 +485,15 @@ ft_rnd_all (aggregator 1e-4) 0.6245 (2 finished; 4 running at 0.624-0.625); with
 - Launched (owner's go, 12-11): `D_small_RC_alr3_20261211_113832` (10 cells × 6 seeds, packs 8755145–48) and
   `D_small_C_alr3_20261211_113836` (8 cells × 6, packs 8755149–52); cells = the old lines + `finetune.aggregator_lr=1e-3`,
   suffix `_alr3`. Code: working tree on top of 0a89f4f, with the aggregator_lr change staged, not committed.
+- `use_class_weights: true` is now the default in every base (owner, 12-13; was `false` since the bases were made,
+  every downstream cells line set `true` explicitly). Fine-tuning only (the pretraining never reads it). Runs that
+  set it are unchanged; a run without it now gets the weighted CE (class_dict weights, e.g. [1.5, 1.5, 1.0, 4.0]).
+  `tests/test_campaign_config.py` relied on the old default (it nulls `class_dict_path`): it now sets
+  `use_class_weights=false` itself.
+- Class weights checked at startup (owner, 12-13): `run.py: class_weights_from_config` raises a clear error, naming
+  the fix, for `class_dict_path: null`, a missing file, no entry for `<global object>.<label>` (lists the keys
+  found), or a number of weights different from the number of classes (before: TypeError / KeyError, or a failure
+  only at the first training step). Tests in `tests/test_class_weights.py` + a run() test in test_campaign_config.
 
 **Next.** Check the first epochs (`lr-AdamW/aggregator` = 1e-3, finite losses); when done, the alr3 cells vs the old
 loaded-aggregator cells and vs ft_p0 / fr_p0, val CE curves + test rejections.

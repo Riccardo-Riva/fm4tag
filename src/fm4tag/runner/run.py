@@ -33,6 +33,59 @@ from fm4tag.utils import (
 )
 
 
+def class_weights_from_config(cfg: DictConfig) -> list[float]:
+    """Per-class CE weights of the global object's label, from ``class_dict_path``.
+
+    The same class-dict file the datamodule uses; read when
+    ``use_class_weights`` is true.  Checked here, at startup, so a wrong file
+    fails before any data is loaded.
+
+    Args:
+        cfg: Composed config with ``class_dict_path``, ``global_object`` and
+            ``variables.<global_object>.label`` / ``.unique_labels``.
+
+    Returns:
+        One weight per class, in the file's order.
+
+    Raises:
+        ValueError: ``class_dict_path`` is not set, the file has no weights
+            for the global object's label, or their number is not the number
+            of classes.
+        FileNotFoundError: ``class_dict_path`` does not exist.
+    """
+    hint = 'set class_dict_path to a class dict, or use_class_weights=false'
+    path = cfg.get('class_dict_path')
+    if path is None:
+        raise ValueError(f'use_class_weights=true needs class_dict_path: {hint}')
+    if not os.path.isfile(path):
+        raise FileNotFoundError(
+            f"use_class_weights=true, but class_dict_path '{path}' does not exist: {hint}"
+        )
+    with open(path) as f:
+        class_dict = yaml.safe_load(f) or {}
+    obj = cfg.global_object
+    label_var = cfg.variables[obj].label
+    entry = class_dict.get(obj)
+    if not isinstance(entry, dict) or label_var not in entry:
+        found = (
+            f'top-level keys {sorted(class_dict)}'
+            if not isinstance(entry, dict)
+            else f'{obj} keys {sorted(entry)}'
+        )
+        raise ValueError(
+            f"'{path}' has no class weights for {obj}.{label_var} "
+            f'(found {found}): {hint}'
+        )
+    weights = list(entry[label_var])
+    n_classes = len(cfg.variables[obj].unique_labels)
+    if len(weights) != n_classes:
+        raise ValueError(
+            f"'{path}': {len(weights)} class weights for {obj}.{label_var}, but "
+            f'{n_classes} classes {list(cfg.variables[obj].unique_labels)}: {hint}'
+        )
+    return weights
+
+
 def _load_aggregator(mode: str | bool, ckpt_path: str) -> bool:
     """``load_aggregator``: ``auto`` loads it only if pretraining trained it."""
     trained = checkpoint_trained_aggregator(ckpt_path)
@@ -183,12 +236,7 @@ def run(
 
         overrides: dict = {'pretrained_parts': pretrained_parts}
         if cfg.get('use_class_weights', False):
-            # Per-class CE weights for the global object's label, taken from
-            # the same class-dict file the datamodule uses.
-            with open(cfg.class_dict_path) as f:
-                class_dict = yaml.safe_load(f)
-            label_var = cfg.variables[cfg.global_object].label
-            overrides['class_weights'] = class_dict[cfg.global_object][label_var]
+            overrides['class_weights'] = class_weights_from_config(cfg)
 
         n_classes = len(cfg.variables[cfg.global_object].unique_labels)
         module = hydra_instantiate(

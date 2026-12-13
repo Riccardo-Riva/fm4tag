@@ -72,7 +72,7 @@ pretrain:
   chunk_size:   ${chunk_size}
 
 # ── Fine-tuning module (phase: finetune) ────────────────────────────────────
-use_class_weights: false   # true: per-class CE weights from class_dict_path (replaces class_weights)
+use_class_weights: true    # per-class CE weights from class_dict_path (replaces class_weights); false: unweighted
 
 finetune:
   _target_: fm4tag.modules.FinetuneModule

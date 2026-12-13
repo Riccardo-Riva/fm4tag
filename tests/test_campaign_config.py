@@ -63,6 +63,7 @@ def test_run_builds_the_module_with_the_optimizer_block(arm, tmp_path, monkeypat
         'trainer.precision=32-true',
         'norm_dict_path=null',
         'class_dict_path=null',
+        'use_class_weights=false',  # no class dict here
         'optimizer.lr=0.123',
         'optimizer.warmup_epochs=1.5',
         'finetune.backbone_lr=null',
@@ -81,6 +82,37 @@ def test_run_builds_the_module_with_the_optimizer_block(arm, tmp_path, monkeypat
     assert m.warmup_epochs == 1.5
     if arm == 'scratch':
         assert m.backbone_lr == 0.123  # null = optimizer.lr
+
+
+def test_run_passes_the_class_dict_weights_to_the_module(tmp_path, monkeypatch):
+    import lightning as L
+    import yaml
+
+    from fm4tag.runner.run import run
+
+    built = {}
+    monkeypatch.setattr(
+        L.Trainer, 'fit', lambda self, module, *a, **k: built.update(module=module)
+    )
+    probe = _cfg()
+    obj = probe.global_object
+    label_var = probe.variables[obj].label
+    weights = [1.0 + i for i in range(len(probe.variables[obj].unique_labels))]
+    class_dict = tmp_path / 'class_dict.yaml'
+    class_dict.write_text(yaml.safe_dump({obj: {label_var: weights}}))
+    cfg = _cfg(
+        'arm=scratch',
+        'logger=csv',
+        'callbacks=smoke',
+        f'output_dir={tmp_path}',
+        'trainer.accelerator=cpu',
+        'trainer.precision=32-true',
+        'norm_dict_path=null',
+        f'class_dict_path={class_dict}',
+        'use_class_weights=true',
+    )
+    run(cfg)
+    assert built['module'].class_weights.tolist() == weights
 
 
 def test_pretrain_arm_builds():

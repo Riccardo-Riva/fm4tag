@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -179,33 +178,6 @@ def test_class_weights_enter_the_cross_entropy(encoders, aggregator, head):
         unweighted = F.cross_entropy(logits, batch['label'])
     assert torch.allclose(log_dict['head/loss_ce'], expected)
     assert not torch.allclose(expected, unweighted)
-
-
-def test_runner_derives_class_weights_from_the_class_dict(tmp_path):
-    """use_class_weights=true reads <global object>.<label variable> from class_dict_path (what run.py does)."""
-    import yaml
-    from hydra import compose, initialize_config_dir
-
-    import importlib
-
-    runner = importlib.import_module(
-        'fm4tag.runner.run'
-    )  # the package re-exports a function named run
-
-    src = Path(runner.__file__).read_text()
-    assert 'class_dict[cfg.global_object][label_var]' in src
-    config_dir = Path(runner.__file__).resolve().parents[1] / 'configs'
-    with initialize_config_dir(config_dir=str(config_dir), version_base=None):
-        cfg = compose(config_name='default', overrides=['use_class_weights=true'])
-    assert cfg.use_class_weights is True
-    label_var = cfg.variables[cfg.global_object].label
-    weights = [
-        1.0 + i for i in range(len(cfg.variables[cfg.global_object].unique_labels))
-    ]
-    class_dict = tmp_path / 'class_dict.yaml'
-    class_dict.write_text(yaml.safe_dump({cfg.global_object: {label_var: weights}}))
-    loaded = yaml.safe_load(class_dict.read_text())
-    assert loaded[cfg.global_object][label_var] == weights
 
 
 # ---------------------------------------------------------------------------
