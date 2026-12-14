@@ -1,0 +1,33 @@
+# small_C validation CE per epoch, mean ± std over seeds: cells that load a pretrained aggregator, trained with it at
+# lr 1e-4 (D_small_C) and at 1e-3 (D_small_C_alr3), next to sc and ft_p0, whose aggregator always trains at 1e-3.
+#
+#   python scripts/plot_val_curves.py --config experiments/2026-12_downstream-saint-small/configs/val_ce_alr3_small_C.yaml
+
+metric: val/head/loss_ce
+seed_status: [completed]
+
+paths:
+  old: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_C_20261204_112700
+  alr3: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_C_alr3_20261211_113836
+
+plot:
+  out_dir: experiments/2026-12_downstream-saint-small/plots/D_small_C
+  filename: val_ce_alr3.png
+  ylabel: Validation cross-entropy
+  legend_outside: true
+  figsize: [9.0, 5.6]
+  show_n: true
+  ylim: [0.61, 0.70]
+  xlim: [0, 40]
+
+models:
+  - {label: 'sc', color: '#000000', cell: '${paths.old}/sc'}
+  - {label: 'ft_p0', color: '#808080', cell: '${paths.old}/ft_p0'}
+  - {label: 'ft_p1', color: '#9ecae1', cell: '${paths.old}/ft_p1'}
+  - {label: 'ft_p1_alr3', color: '#08519c', cell: '${paths.alr3}/ft_p1_alr3'}
+  - {label: 'ft_p2', color: '#fdae6b', cell: '${paths.old}/ft_p2'}
+  - {label: 'ft_p2_alr3', color: '#d94801', cell: '${paths.alr3}/ft_p2_alr3'}
+  - {label: 'fr_p1', color: '#a1d99b', cell: '${paths.old}/fr_p1'}
+  - {label: 'fr_p1_alr3', color: '#238b45', cell: '${paths.alr3}/fr_p1_alr3'}
+  - {label: 'fr_p2', color: '#bcbddc', cell: '${paths.old}/fr_p2'}
+  - {label: 'fr_p2_alr3', color: '#6a51a3', cell: '${paths.alr3}/fr_p2_alr3'}
