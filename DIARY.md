@@ -497,3 +497,49 @@ ft_rnd_all (aggregator 1e-4) 0.6245 (2 finished; 4 running at 0.624-0.625); with
 
 **Next.** Check the first epochs (`lr-AdamW/aggregator` = 1e-3, finite losses); when done, the alr3 cells vs the old
 loaded-aggregator cells and vs ft_p0 / fr_p0, val CE curves + test rejections.
+
+## 2026-12-13 → 12-14 — effective-rank plots, where the logged embeddings live, smaller_RC pretraining launched
+
+**Done.**
+- Effective rank vs epoch of the small_RC and small_C pretrainings (P0 / P1 / P2, mean ± standard error, damaged seeds
+  thin and out of the mean): configs `experiments/2026-11_pretrain-saint-small/configs/erank_small_{RC,C}.yaml` for
+  `scripts/paper_fig_pretrain.py` (no new code), CPU job 8847463, figures + `_last_epoch.csv` in that experiment's
+  `plots/`.
+- Where the three logged embeddings are taken (`encode_clean`, `modules/view_encoding.py`) and what limits their rank
+  (the effective rank removes the mean first). Checked by building each model with random weights in float64:
+  - `jets_embedding` = jet projector output; rank ≤ min(`global_encoder.proj_hidden`, `proj_out`). `proj_hidden: null`
+    resolves to 2 × 16 × 2 features = 64, so small_RC's 128-wide jet embedding has at most 64 directions.
+  - `tracks_embedding` = track projector output (per track); rank ≤ `constituents.tracks.proj_out` (`proj_hidden` 256).
+  - `aggregator` = z_jet = [jet embedding | mean over the jet's tracks of LayerNorm(Linear(transformer(tracks)))]; width
+    = jet `proj_out` + `aggregator.proj_dim`; rank ≤ jet limit + `proj_dim` − 1 (the LayerNorm's zero-sum condition):
+    small_RC 64 + 127 = 191. A float32 rank check reads full rank (rounding noise); float64 is needed.
+- `proj_hidden: 64` now explicit in `rowcol_concat_v1_small` and `rowcol_concat_v2_smaller` (owner; same value as null).
+- smaller_RC final configs (owner): jet `proj_out` 32, track `proj_out` 128, aggregator `proj_dim` 64 (8 heads × 32 kept)
+  → z_jet 96. Resolved-config diff against small_RC (same overrides): only these three keys. Since small_RC's launch,
+  only fine-tuning code changed; for fine-tuning, `aggregator_lr: null` gives the old param groups and the class
+  weights are the same ([1.5, 1.5, 1.0, 4.0]).
+- New experiment `experiments/2026-12_pretrain-smaller-RC/` (README, `configs/P_smaller_RC.cells`, small_RC's cells
+  unchanged apart from names; `@mem` 17 / 23 / 16 from small_RC's measured peaks). Checked: layout + campaign config
+  tests 96 passed; one CPU step per cell, finite loss and gradients, P0 leaves the aggregator untouched.
+- Launched (owner's go, 12-14 15:01, git 1e61537): stage `P_smaller_RC_20261214_150131`, 12 runs, packs 8866166–68
+  (3 × 2 GPUs, two runs per card), `MAX_GPU_JOBS=9`.
+
+**Decisions (owner).**
+- smaller_RC widths as above; 40 epochs, the small_RC recipe unchanged (80 epochs considered, then dropped).
+- One of the 10 GPU jobs stays free.
+
+**Numbers** (last-epoch effective rank, healthy seeds, mean; P_small_RC_20261126_123135 / P_small_C_20261126_231531).
+- small_RC P0 / P1 / P2: tracks 162 / 156 / 84 (limit 256), jet features 63 / 62 / 1.0 (limit 64), z_jet 158 (untrained
+  aggregator) / 144 / 126 (limit 191).
+- small_C: tracks 133 / 134 / 86, jet features 60 / 61 / 2.7, z_jet 146 (untrained) / 145 / 126.
+- Track ranks of P0 / P1 still rising at epoch 40; the jet-feature embedding is full by epoch 3; P2 collapses it.
+- smaller_RC: 2.35 M parameters (encoders 1.60, aggregator 0.73, head 0.02; small_RC 3.56 M).
+
+**Open questions.**
+- smaller_RC downstream: compare with the original D_small_RC cells (loaded aggregator at 1e-4) or the alr3 cells
+  (aggregator 1e-3)? The cells must match the chosen reference; `encoder_ckpt` must point to P_smaller_RC.
+- erank figures: the automatic y range hides P2's mean in the jet-feature panel; per-panel `ylim` [0, limit] would fix it.
+- `effective_rank` exists twice with the same formula (`metrics/effective_rank.py`, `metrics/metrics.py`).
+
+**Next.** Check the first epochs of `P_smaller_RC` (real GPU memory and s/epoch, finite losses); then the same erank
+figure for smaller_RC next to small_RC's.

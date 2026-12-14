@@ -1,6 +1,6 @@
 # P0 / P1 / P2 pretrainings of smaller_RC (2026-12-14 →)
 
-**Status:** planned (stage prepared, not submitted)
+**Status:** running (stage `P_smaller_RC_20261214_150131`, packs 8866166–68, submitted 2026-12-14 15:01)
 
 ## Question
 Does a narrower latent representation change what contrastive pretraining learns? smaller_RC is small_RC with
@@ -40,9 +40,9 @@ small_RC's pretraining recipe, unchanged (40 epochs):
 ## Stages and configs
 | Stage | What |
 |---|---|
-| `P_smaller_RC_<TS>` | `configs/P_smaller_RC.cells`, `CONFIG=saint_smaller_RC`, 12 runs, 3 packs × 2 GPUs, two runs per card |
+| `P_smaller_RC_20261214_150131` | `configs/P_smaller_RC.cells`, `CONFIG=saint_smaller_RC`, 12 runs, 3 packs × 2 GPUs, two runs per card |
 
-Launch command (not run yet):
+Launch command (run 2026-12-14 15:01):
 
     CONFIG=saint_smaller_RC MAX_EPOCHS=40 SEEDS="42 424 4242 42424" WALLTIME=7-00:00:00 EST_SECONDS_PER_EPOCH=13300 \
     GPU_NODE=gpu-L40S-open,gpu-A40 STAGE=P_smaller_RC PACKS=3 SLOTS_PER_GPU=2 GPU_BUDGET_GIB=40 MEM_PER_GPU_GB=48 MAX_GPU_JOBS=9 \

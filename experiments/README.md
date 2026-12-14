@@ -21,7 +21,7 @@ Python tools and the config-driven `scripts/submit_*.sh`, which write to the exp
 | [`2026-11_pretrain-v1`](2026-11_pretrain-v1/README.md) | 2026-11-23 → 11-25 | P0 / P1 pretrained again with the protocol-v1 settings (batch 12800, WSD 80 epochs, no early stopping) | `main` | cancelled (model B replaced by a small model) |
 | [`2026-11_pretrain-saint-small`](2026-11_pretrain-saint-small/README.md) | 2026-11-25 → | P0 / P1 / P2 of small_RC (`saint_small_RC`, 3.5 M), small_C (`saint_small_C`, 2.1 M) and normal_C (`saint_normal_C`, 2.2 M), P_v1 recipe over 40 epochs, 4 seeds for now (5 in the end) | `main` | done 2026-12-01 (36 runs; 5 ended above their best, see README) |
 | [`2026-12_downstream-saint-small`](2026-12_downstream-saint-small/README.md) | 2026-12-02 → | SC / FT / FR from P0, P1, P2, without and with dropout 0.2 (protocol v1, class-weighted CE), small_RC first, then small_C and normal_C | `main` | small_RC submitted 2026-12-02 (84 runs) |
-| [`2026-12_pretrain-smaller-RC`](2026-12_pretrain-smaller-RC/README.md) | 2026-12-14 → | P0 / P1 / P2 of smaller_RC (`saint_smaller_RC`, 2.35 M: narrower jet-feature / track / z_jet embeddings), small_RC's recipe (40 epochs), 4 seeds | `main` | planned |
+| [`2026-12_pretrain-smaller-RC`](2026-12_pretrain-smaller-RC/README.md) | 2026-12-14 → | P0 / P1 / P2 of smaller_RC (`saint_smaller_RC`, 2.35 M: narrower jet-feature / track / z_jet embeddings), small_RC's recipe (40 epochs), 4 seeds | `main` | submitted 2026-12-14 (12 runs, packs 8866166–68) |
 | GN2 on the same 18.6 M slice | 2026-11-06 | same-data GN2 reference (salt, CE only, 8 seeds) | salt-ririva `6e43f64` | done; outputs in `/storage3/DSIP/rriva/research/salt-ririva/slurm/scratch_lambda_scan/output/run_20261106_092332/` |
 
 ## Old paths
