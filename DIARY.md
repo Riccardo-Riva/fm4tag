@@ -543,3 +543,51 @@ loaded-aggregator cells and vs ft_p0 / fr_p0, val CE curves + test rejections.
 
 **Next.** Check the first epochs of `P_smaller_RC` (real GPU memory and s/epoch, finite losses); then the same erank
 figure for smaller_RC next to small_RC's.
+
+## 2026-12-14 (evening) — alr3 vs old small_C cells, smearing-robustness evaluation (steps 1–2)
+
+**Done.**
+- small_C, aggregator lr 1e-3 (`D_small_C_alr3_20261211_113836`, 48/48 completed) vs the old cells (aggregator 1e-4 when
+  loaded, `D_small_C_20261204_112700`): best val CE table (Numbers) and epoch curves, mean ± std over 6 seeds,
+  `plot_val_curves.py` with `configs/val_ce_alr3_small_C{,_d02}.yaml` of the downstream experiment, CPU job 8873011,
+  `plots/D_small_C/val_ce_alr3{,_d02}.png`. The logged lr groups confirm the aggregator at 1e-3 on the head's schedule.
+- New evaluation, `experiments/2026-12_smearing-robustness/`: one input feature smeared on the test sample, b-efficiency
+  and light / c / τ rejection at the cuts fixed on the nominal sample.
+  - Step 1 (committed e36c495): `src/fm4tag/analysis/perturbations.py` + `tests/test_perturbations.py` (20 tests).
+  - Step 2: `scripts/smearing_robustness.py` (one pass per run: nominal + 14 smearings × 7 σ; one CSV per run),
+    `tests/test_smearing_robustness.py` (8 tests), config `smearing_D_small_C.yaml`, `slurm/smearing_job.sh`
+    (2 GPUs, half of the runs each, resumable). Tests: 28 passed; each test file catches three deliberate code breaks.
+  - CPU smoke test on real data (`experiments/dev/2026-12-14_smearing-smoke`, job 8873299): runs end to end, nominal
+    b-eff 0.699 / 0.769 / 0.849 at WP 70 / 77 / 85 (4096 jets).
+  - GPU timing test submitted: job 8873341 (1 run per GPU, full test set, `outputs/timing/`), pending.
+
+**Decisions (owner).**
+- Robustness study on the old small_C cells (D_small_C_20261204_112700, 14 cells × 6 seeds); the alr3 cells later.
+- Cuts fixed on the nominal test sample (the simulation the tagger is calibrated on), applied to the smeared sample
+  (the data it could not be tuned on); b-efficiency and rejections read there.
+- σ ∈ {0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5}, full test set; fractions f_c 0.2, f_τ 0.05; WP 70 / 77 / 85.
+- Rejections plotted absolute and relative to σ = 0, side by side; b-efficiency absolute; two blocks (without /
+  with dropout); no GN2 curve.
+- Smearing, changed from x(1 + σε) (Claude's proposal, owner's OK): log-normal x·exp(σε − σ²/2) for scale-like
+  features (pT, the track uncertainties); additive x + σ·s_x·ε (s_x = train std) for zero-centred signed features
+  (η, d0, z0 sin θ, Δφ, Δη, q/p, the significances); extra variants that smear d0 (z0 sin θ) and rescale its
+  significance by the same x'/x (uncertainty unchanged). ε one per track / per jet, padding untouched; the noise
+  depends on seed, batch and smearing only (same jets for every model, same ε for every σ).
+
+**Numbers** (best val CE, mean ± std over 6 seeds, old → alr3, median best epoch in brackets).
+- ft_p1 0.6256 ± 0.0004 (25) → 0.6293 ± 0.0009 (7.5); ft_p2 0.6456 ± 0.0020 (36) → 0.6612 ± 0.0005 (7);
+  fr_p1 0.6409 ± 0.0006 → 0.6419 ± 0.0007; fr_p2 0.6663 ± 0.0003 → 0.6644 ± 0.0005.
+- ft_p1_d02 0.6255 ± 0.0007 (48) → 0.6360 ± 0.0021 (15); ft_p2_d02 0.6536 ± 0.0010 → 0.6667 ± 0.0023;
+  fr_p1_d02 0.7007 ± 0.0029 → 0.6944 ± 0.0013; fr_p2_d02 0.7365 ± 0.0016 → 0.7392 ± 0.0031.
+- With the aggregator at 1e-3 every cell reaches its minimum near epoch 7 and then overfits (ft_p1_alr3: val CE
+  0.630 → 0.805 at epoch 40, train 0.61 → 0.49), like sc and ft_p0; at 1e-4 the minimum comes later and lower in the
+  fine-tuned cells. Same-lr ranking without dropout: sc 0.6204 < ft_p1 0.6293 < fr_p1 0.6419 < ft_p0 0.6441 <
+  fr_p0 0.6547 < ft_p2 0.6612 < fr_p2 0.6644.
+
+**Open questions.**
+- The old cells' best checkpoints come from epochs 21–48 (p1/p2) vs ~7 (sc, p0): training stage may itself change
+  robustness; the alr3 cells will show it.
+- Light rejection can be inf at a fixed cut on few jets: the plots must handle it.
+
+**Next.** Timing job 8873341 → cost of the full 84-run job (owner's go; commit step 2 first, so the recorded git
+commit contains the script) → step 3, the plot script.

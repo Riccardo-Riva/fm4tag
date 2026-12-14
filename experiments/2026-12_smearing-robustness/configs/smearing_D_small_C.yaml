@@ -1,0 +1,60 @@
+# b-efficiency and light / c / tau rejection at fixed cuts with one input feature smeared, small_C downstream runs of
+# stage D_small_C_20261204_112700 (14 cells x 6 seeds), each at its best epoch (scripts/smearing_robustness.py).
+
+smearing_robustness:
+  out_dir: experiments/2026-12_smearing-robustness/outputs/D_small_C
+  stages:
+    - /storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_downstream-saint-small/outputs/D_small_C_20261204_112700
+  runs_per_arm: 6
+  epoch_offset: 1
+  ce: {val_metric: val/head/loss_ce}       # picks each run's best epoch (and its checkpoint)
+  arms:                                    # one per cell; the run's own config must agree
+    sc: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [sc]}
+    ft_p0: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0]}
+    ft_p1: {encoder: finetune, pretraining: p1, jet_contrastive: 0.0, cells: [ft_p1]}
+    ft_p2: {encoder: finetune, pretraining: p2, jet_contrastive: 0.0, cells: [ft_p2]}
+    fr_p0: {encoder: frozen, pretraining: p0, jet_contrastive: 0.0, cells: [fr_p0]}
+    fr_p1: {encoder: frozen, pretraining: p1, jet_contrastive: 0.0, cells: [fr_p1]}
+    fr_p2: {encoder: frozen, pretraining: p2, jet_contrastive: 0.0, cells: [fr_p2]}
+    sc_d02: {encoder: scratch, pretraining: null, jet_contrastive: 0.0, cells: [sc_d02]}
+    ft_p0_d02: {encoder: finetune, pretraining: p0, jet_contrastive: 0.0, cells: [ft_p0_d02]}
+    ft_p1_d02: {encoder: finetune, pretraining: p1, jet_contrastive: 0.0, cells: [ft_p1_d02]}
+    ft_p2_d02: {encoder: finetune, pretraining: p2, jet_contrastive: 0.0, cells: [ft_p2_d02]}
+    fr_p0_d02: {encoder: frozen, pretraining: p0, jet_contrastive: 0.0, cells: [fr_p0_d02]}
+    fr_p1_d02: {encoder: frozen, pretraining: p1, jet_contrastive: 0.0, cells: [fr_p1_d02]}
+    fr_p2_d02: {encoder: frozen, pretraining: p2, jet_contrastive: 0.0, cells: [fr_p2_d02]}
+
+  test_file: /storage3/DSIP/rriva/datasets/transforming-jet-flavor/data_parallel_preprocess_251112_152051/test/output/pp_output_test.h5
+  cuts:                                    # on the unsmeared values; pt in MeV
+    - [pt, '>', 20000]
+    - [pt, '<', 250000]
+    - [eta, '>', -2.5]
+    - [eta, '<', 2.5]
+
+  fractions: {c: 0.2, tau: 0.05}           # b-tagging discriminant
+  working_points: [0.70, 0.77, 0.85]       # b-efficiencies that set the cuts on the nominal sample
+  sigmas: [0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5]
+  seed: 20261214                           # of the noise, shared by every model
+
+  # relative: x * exp(sigma eps - sigma^2 / 2); additive: x + sigma * (train std of x) * eps.
+  # followers are rescaled by the smeared feature's x'/x.
+  smearings:
+    - {object: jets, feature: pt_btagJes, mode: relative}
+    - {object: jets, feature: eta_btagJes, mode: additive}
+    - {object: tracks, feature: d0, mode: additive}
+    - {object: tracks, feature: z0SinTheta, mode: additive}
+    - {object: tracks, feature: dphi, mode: additive}
+    - {object: tracks, feature: deta, mode: additive}
+    - {object: tracks, feature: qOverP, mode: additive}
+    - {object: tracks, feature: lifetimeSignedD0Significance, mode: additive}
+    - {object: tracks, feature: lifetimeSignedZ0SinThetaSignificance, mode: additive}
+    - {object: tracks, feature: phiUncertainty, mode: relative}
+    - {object: tracks, feature: thetaUncertainty, mode: relative}
+    - {object: tracks, feature: qOverPUncertainty, mode: relative}
+    - {name: d0_with_significance, object: tracks, feature: d0, mode: additive,
+       followers: [lifetimeSignedD0Significance]}
+    - {name: z0SinTheta_with_significance, object: tracks, feature: z0SinTheta, mode: additive,
+       followers: [lifetimeSignedZ0SinThetaSignificance]}
+
+  # bf16 autocast as in training; batch a multiple of chunk_size 512.  max_jets: null = the whole file.
+  inference: {batch_size: 28672, num_workers: 8, precision: bf16, max_jets: null}
