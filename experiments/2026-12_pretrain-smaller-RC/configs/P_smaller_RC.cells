@@ -1,0 +1,12 @@
+# P0 / P1 / P2 pretrainings of smaller_RC (CONFIG=saint_smaller_RC): small_RC's recipe, unchanged.
+#   40 epochs, batch 12800, AdamW lr 1e-3, gradient clip 1.0 (arm=pretrain), contrastive T 0.1, noise lambda 0.4,
+#   no dropout; WSD: warmup 2 epochs, constant, decay over epochs 32-40; no early stopping, downstream loads last.ckpt.
+#   p0 = per-object contrastive on the track and jet-feature embeddings (the aggregator is not trained)
+#   p1 = p0 + jet contrastive (weight 1.0, T 0.1) on the aggregator output
+#   p2 = jet contrastive only (per-object contrastive weight 0)
+# Seeds 42 424 4242 42424, two runs per card (SLOTS_PER_GPU=2).
+# @mem: small_RC's measured peaks (17 / 23 / 16 GiB), an upper bound for smaller_RC.
+# @est: seconds per epoch while two share a card, small_RC's launch value; 40 x 13300 s = 148 h of a 7-day job.
+p0_smaller_RC  arm=pretrain chunk_size=512 datamodule.batch_size=12800 optimizer.lr=1e-3 optimizer.schedule=wsd optimizer.warmup_epochs=2 optimizer.decay_frac=0.2 ~callbacks.early_stopping @est=13300 @mem=17
+p1_smaller_RC  arm=pretrain chunk_size=512 datamodule.batch_size=12800 optimizer.lr=1e-3 optimizer.schedule=wsd optimizer.warmup_epochs=2 optimizer.decay_frac=0.2 ~callbacks.early_stopping pretrain.loss_weights.jet_contrastive=1.0 @est=13300 @mem=23
+p2_smaller_RC  arm=pretrain chunk_size=512 datamodule.batch_size=12800 optimizer.lr=1e-3 optimizer.schedule=wsd optimizer.warmup_epochs=2 optimizer.decay_frac=0.2 ~callbacks.early_stopping pretrain.loss_weights.contrastive=0.0 pretrain.loss_weights.jet_contrastive=1.0 @est=13300 @mem=16

@@ -4,7 +4,7 @@
 # are set at runtime from the encoders.
 _target_:     fm4tag.models.TransformerAggregator
 depth:        4
-heads:        4
+heads:        8
 dim_head:     32
 ff_mult:      1
 ff_dropout:   0.0

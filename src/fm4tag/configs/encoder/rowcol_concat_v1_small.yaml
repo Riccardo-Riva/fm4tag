@@ -4,7 +4,7 @@
 global_encoder:
   _target_: fm4tag.models.GlobalTransformerEncoder
   dim:          16     # token width
-  proj_hidden:  null   # null: 2 × dim × n_tokens
+  proj_hidden:  64   # null: 2 × dim × n_tokens
   proj_out:     128    # jet-feature embedding width
   # num_features is set at runtime from the jet variables
   layers:

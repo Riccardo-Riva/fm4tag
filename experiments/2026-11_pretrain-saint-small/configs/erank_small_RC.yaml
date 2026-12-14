@@ -1,0 +1,49 @@
+# Effective rank of the three logged embeddings, epoch by epoch on validation jets, P0 / P1 / P2 of small_RC.
+# Mean ± standard error over the seeds; damaged seeds (README, "Failed or damaged runs") thin and out of the mean.
+#
+#   sbatch slurm/plot_job.sh scripts/paper_fig_pretrain.py:experiments/2026-11_pretrain-saint-small/configs/erank_small_RC.yaml
+
+pretrain:
+  stage: /storage3/DSIP/rriva/research/fm4tag/experiments/2026-11_pretrain-saint-small/outputs/P_small_RC_20261126_123135
+  out_dir: experiments/2026-11_pretrain-saint-small/plots
+  filename: erank_small_RC
+  formats: [png]
+  style: paper/figure_configs/paper_style.yaml
+  figsize: [9.0, 3.0]
+  epoch_offset: 1                    # epochs counted from 1
+  band_alpha: 0.25
+  damaged_line: {lw: 0.6, alpha: 0.7}
+  ylim: {}                           # '<row>/<embedding>': [low, high] overrides one panel's automatic range
+
+  recipes:
+    p0:
+      cell: p0_small_RC
+      colour: '#257de0'
+      damaged: []
+      untrained: [aggregator]        # P0 never trains the aggregator: dashed
+    p1:
+      cell: p1_small_RC
+      colour: '#f47230'
+      damaged: [42, 4242]
+      untrained: []
+    p2:
+      cell: p2_small_RC
+      colour: '#00b894'
+      damaged: [42]
+      untrained: []
+  embeddings: [tracks_embedding, jets_embedding, aggregator]
+  rows:
+    erank: 'val/{embedding}/effective_rank'
+
+  texts:
+    column:
+      tracks_embedding: 'Track embeddings'
+      jets_embedding: 'Jet-feature embedding'
+      aggregator: 'Global jet embedding'
+    ylabel:
+      erank: 'Effective rank'
+    xlabel: 'Epoch'
+    recipe: {p0: 'P0', p1: 'P1', p2: 'P2'}
+    band: 'Mean ± standard error'
+    damaged: 'Seed with a loss spike or divergence'
+    untrained: 'Untrained aggregator'
