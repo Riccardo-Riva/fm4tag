@@ -1,6 +1,6 @@
 # Robustness of the taggers to smeared inputs (2026-12-14 →)
 
-**Status:** prepared; timing test next.
+**Status:** submitted 2026-12-14 23:20 (git 66256fd): 7 one-GPU jobs 8873831–37, one seventh of the runs (12) each.
 
 ## Question
 Are taggers whose encoders were pretrained with a contrastive loss (strong cutmix + mixup views) less sensitive to a
@@ -34,7 +34,7 @@ fr_p0/1/2, each without and with dropout 0.2) × 6 seeds, each run at its best v
 ## Stages and configs
 | What | Config / job |
 |---|---|
-| smeared rejections of the 84 runs | `configs/smearing_D_small_C.yaml`, `sbatch slurm/smearing_job.sh` (2 GPUs, half of the runs each; resubmit to continue) |
+| smeared rejections of the 84 runs | `configs/smearing_D_small_C.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7; done` (1 GPU each; a resubmitted share skips its finished runs) |
 
 ## Results
 Pending.

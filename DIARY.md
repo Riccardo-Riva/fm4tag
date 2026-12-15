@@ -559,7 +559,11 @@ figure for smaller_RC next to small_RC's.
     (2 GPUs, half of the runs each, resumable). Tests: 28 passed; each test file catches three deliberate code breaks.
   - CPU smoke test on real data (`experiments/dev/2026-12-14_smearing-smoke`, job 8873299): runs end to end, nominal
     b-eff 0.699 / 0.769 / 0.849 at WP 70 / 77 / 85 (4096 jets).
-  - GPU timing test submitted: job 8873341 (1 run per GPU, full test set, `outputs/timing/`), pending.
+  - GPU timing test (job 8873341) cancelled while pending (owner): the full job resumes per run and logs each run's
+    time, so its first run gives the same number. Full job submitted at git 66256fd as 7 one-GPU jobs 8873831–37
+    (owner: 1-GPU jobs, to start sooner; `--part i/7`, 12 runs and 14 h walltime each; first as 5 jobs, cancelled
+    while pending, nobody queued behind them). 12 GPU jobs in total for a few hours: over the limit of 10, owner's OK
+    (the two small_RC alr3 packs end ~01:00); slurm accepted the submissions.
 
 **Decisions (owner).**
 - Robustness study on the old small_C cells (D_small_C_20261204_112700, 14 cells × 6 seeds); the alr3 cells later.
@@ -589,5 +593,4 @@ figure for smaller_RC next to small_RC's.
   robustness; the alr3 cells will show it.
 - Light rejection can be inf at a fixed cut on few jets: the plots must handle it.
 
-**Next.** Timing job 8873341 → cost of the full 84-run job (owner's go; commit step 2 first, so the recorded git
-commit contains the script) → step 3, the plot script.
+**Next.** First run's time per share (jets/s) and its outputs → step 3, the plot script.
