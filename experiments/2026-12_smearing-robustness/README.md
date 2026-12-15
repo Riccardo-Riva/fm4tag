@@ -38,14 +38,15 @@ prepared, to be submitted when the small_C shares end.
 |---|---|
 | small_C: smeared rejections of the 84 runs | `configs/smearing_D_small_C.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7; done` (1 GPU each; a resubmitted share skips its finished runs) |
 | small_RC: the same for its 84 runs | `configs/smearing_D_small_RC.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7 experiments/2026-12_smearing-robustness/configs/smearing_D_small_RC.yaml; done` (prepared) |
-| figures | `configs/plots_smearing_D_small_{C,RC}.yaml` (ratios on symlog) and `..._linear.yaml` (linear); `..._even.yaml`, `..._linear_even.yaml` (main): the same with the σ points equally spaced on the x axis; `..._linear_even_no_frozen.yaml`: main without the frozen cells; with `scripts/plot_smearing_robustness.py` |
+| figures | `configs/plots_smearing_D_small_{C,RC}.yaml` (ratios on symlog) and `..._linear.yaml` (linear); `..._even.yaml`, `..._linear_even.yaml` (main): the same with the σ points equally spaced on the x axis; `..._linear_even_no_frozen.yaml`: main without the frozen cells; `..._sigma_le_0.1.yaml`: these two with σ ≤ 0.1; with `scripts/plot_smearing_robustness.py` |
 
 ## Results
 Pending (6 of 7 shares). Figures (`scripts/plot_smearing_robustness.py`), main format `plots/D_small_C_linear_even/{nodrop,drop}/{light,c,tau}/<smearing>.png`
 (`configs/plots_smearing_D_small_C_linear_even.yaml`): rows WP 70 / 77 / 85, columns b-efficiency / nominal,
 rejection, rejection / nominal on a linear y axis, the σ points equally spaced on the x axis; `summary.csv` next to
 them. The same without the frozen cells: `plots/D_small_C_linear_even_no_frozen/`
-(`configs/plots_smearing_D_small_C_linear_even_no_frozen.yaml`). Alternative formats in `plots/alternative/`:
+(`configs/plots_smearing_D_small_C_linear_even_no_frozen.yaml`). Both again with σ up to 0.1 only:
+`plots/D_small_C_linear_even_sigma_le_0.1/`, `plots/D_small_C_linear_even_no_frozen_sigma_le_0.1/` (configs `..._sigma_le_0.1.yaml`). Alternative formats in `plots/alternative/`:
 `D_small_C/` (ratios as ratio − 1 on symlog, σ on symlog), `D_small_C_linear/` (linear y, σ on symlog),
 `D_small_C_even/` (symlog ratios, σ equally spaced); configs `plots_smearing_D_small_C{,_linear,_even}.yaml`.
 The small_RC configs mirror these.
