@@ -58,6 +58,7 @@ The small_RC configs mirror these.
 | `slurm/` | `smearing_job.sh` | yes |
 | `outputs/` | `<config>/per_run/<run>.csv` (+ `.yaml`: checkpoint, git commit, seed), logs | no |
 | `plots/` | figures | no |
+| `slides/` | method deck `method.pptx` (+ `method_google_16x9.pptx`), built by `make_method_deck.py` | yes |
 
 ## Related experiments
 - `2026-12_downstream-saint-small`: the runs evaluated here.

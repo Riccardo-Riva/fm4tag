@@ -621,6 +621,10 @@ figure for smaller_RC next to small_RC's.
   (`configs/plots_smearing_D_small_{C,RC}_linear_even_no_frozen.yaml`). Main and no-frozen rendered on 25 runs.
   Owner: both also with σ ≤ 0.1 only (`sigma_max: 0.1`): `plots/D_small_C_linear_even{,_no_frozen}_sigma_le_0.1/`
   (`configs/plots_smearing_D_small_{C,RC}_linear_even{,_no_frozen}_sigma_le_0.1.yaml`), 25 runs.
+- Method deck for the owner's presentation (3 slides): `experiments/2026-12_smearing-robustness/slides/method.pptx`
+  (+ Google 16:9 copy), built by `slides/make_method_deck.py`: the fixed-cut evaluation, the numerical smearings
+  (equations, followers, shared ε), and a PROPOSAL for the categorical hit counts (hit migration ±1 with prob. p,
+  hit loss −1 with prob. p, nested u < p, consistency followers) — not decided by the owner yet.
 
 **Numbers** (preliminary, ONE seed per cell, share 0/7 at git 66256fd, WP 77, σ = 0.5).
 - Jet pT smeared (log-normal): light rejection / nominal 0.45–0.71 for most cells; ft_p2 exactly 1.0000 (b-eff, light,
