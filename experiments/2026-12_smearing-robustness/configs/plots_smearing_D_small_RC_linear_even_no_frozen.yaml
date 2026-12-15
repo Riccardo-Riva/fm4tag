@@ -1,0 +1,79 @@
+# Figures of configs/smearing_D_small_RC.yaml (scripts/plot_smearing_robustness.py): <block>/<group>/<smearing>.png,
+# rows = working points; columns b-efficiency / nominal, one background's rejection, and that rejection / nominal
+# on a linear y axis; fine-tuned and from-scratch cells only; sigmas equally spaced on the x axis;
+# mean ± std over runs.
+#
+#   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_smearing-robustness/outputs/logs/plot_job_%j.log \
+#     slurm/plot_job.sh scripts/plot_smearing_robustness.py:experiments/2026-12_smearing-robustness/configs/plots_smearing_D_small_RC_linear_even_no_frozen.yaml
+
+smearing_plots:
+  per_run_dir: experiments/2026-12_smearing-robustness/outputs/D_small_RC/per_run
+  out_dir: experiments/2026-12_smearing-robustness/plots/D_small_RC_linear_even_no_frozen
+  cases:                                   # legend order
+    sc: {colour: '#7b4fc9'}
+    ft_p0: {colour: '#2a78d6'}
+    ft_p1: {colour: '#eb6834'}
+    ft_p2: {colour: '#1baf7a'}
+  blocks:                                  # one set of figures per block: case -> arm of the per-run CSVs
+    nodrop: {sc: sc, ft_p0: ft_p0, ft_p1: ft_p1, ft_p2: ft_p2}
+    drop: {sc: sc_d02, ft_p0: ft_p0_d02, ft_p1: ft_p1_d02, ft_p2: ft_p2_d02}
+  smearings: null                          # null: every smearing in the CSVs, in their order
+  sigma_max: null                          # null: every sigma
+  working_points: [0.70, 0.77, 0.85]
+  groups:                                  # one figure per group: its panels [metric, absolute | relative], left to right
+    light: [[b_eff, relative], [u_rej, absolute], [u_rej, relative]]
+    c: [[b_eff, relative], [c_rej, absolute], [c_rej, relative]]
+    tau: [[b_eff, relative], [tau_rej, absolute], [tau_rej, relative]]
+  x_axis: index                           # value: sigma on xscale | index: sigmas equally spaced, ticks labelled
+  ratio_scale: {name: linear}              # relative panels draw ratio - 1, ticks labelled with the ratio
+  ratio_ticks: null                        # null: matplotlib's own ticks
+  ratio_min_distance: 1.0e-3                # a ratio panel reaches at least 1 ± this on each side with data
+  show_n: true
+  figsize: [15.0, 10.0]
+  dpi: 130
+  line: {linewidth: 1.4, markersize: 3}
+  band_alpha: 0.15
+  reference_line: {color: grey, linestyle: '--', linewidth: 0.8}
+
+  texts:
+    case:
+      sc: 'From scratch'
+      ft_p0: 'Fine-tuned from P0'
+      ft_p1: 'Fine-tuned from P1'
+      ft_p2: 'Fine-tuned from P2'
+    n_runs: '  (n = {n})'
+    block: {nodrop: 'No dropout', drop: 'Dropout 0.2'}
+    title: '{smearing}'                    # the name below
+    row: 'WP {wp:.0f}%'
+    ratio_tick: '{value:g}'                # tick of a relative panel: the ratio
+    sigma_tick: '{value:g}'                # tick of the x axis: the sigma
+    column:
+      b_eff_absolute: 'b-jet efficiency'
+      b_eff_relative: 'b-jet efficiency / nominal'
+      u_rej_absolute: 'Light-jet rejection'
+      u_rej_relative: 'Light-jet rejection / nominal'
+      c_rej_absolute: 'c-jet rejection'
+      c_rej_relative: 'c-jet rejection / nominal'
+      tau_rej_absolute: 'τ-jet rejection'
+      tau_rej_relative: 'τ-jet rejection / nominal'
+    xlabel:                                # per smearing, else default
+      default: 'Smearing σ (× training std)'
+      pt_btagJes: 'Smearing σ (relative)'
+      phiUncertainty: 'Smearing σ (relative)'
+      thetaUncertainty: 'Smearing σ (relative)'
+      qOverPUncertainty: 'Smearing σ (relative)'
+    smearing:                              # figure title, else the smearing's name
+      pt_btagJes: 'Jet $p_T$'
+      eta_btagJes: 'Jet $\eta$'
+      d0: 'Track $d_0$'
+      z0SinTheta: 'Track $z_0 \sin\theta$'
+      dphi: 'Track $\Delta\phi$'
+      deta: 'Track $\Delta\eta$'
+      qOverP: 'Track $q/p$'
+      lifetimeSignedD0Significance: 'Track $d_0$ significance'
+      lifetimeSignedZ0SinThetaSignificance: 'Track $z_0 \sin\theta$ significance'
+      phiUncertainty: 'Track $\sigma(\phi)$'
+      thetaUncertainty: 'Track $\sigma(\theta)$'
+      qOverPUncertainty: 'Track $\sigma(q/p)$'
+      d0_with_significance: 'Track $d_0$ with its significance'
+      z0SinTheta_with_significance: 'Track $z_0 \sin\theta$ with its significance'

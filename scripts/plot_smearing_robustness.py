@@ -1,8 +1,9 @@
 """Plots of scripts/smearing_robustness.py: b-efficiency and rejections at fixed cuts against the smearing sigma.
 
-One figure per block of cases (e.g. without / with dropout), working point, group of panels and smearing, as
-``<out_dir>/<block>/wp<NN>/<group>/<smearing>.png``; each panel one (metric, kind) pair of the group, kind
-``absolute`` (the value) or ``relative`` (each run's value over its own value at sigma 0).  Each case is the mean over its runs with a band of ± the sample std.  Also writes summary.csv (mean, std,
+One figure per block of cases (e.g. without / with dropout), group of panels and smearing, as
+``<out_dir>/<block>/<group>/<smearing>.png``: rows = working points, columns = the group's (metric, kind) pairs, kind
+``absolute`` (the value) or ``relative`` (each run's value over its own value at sigma 0, drawn as ratio - 1 on
+``ratio_scale``).  Each case is the mean over its runs with a band of ± the sample std.  Also writes summary.csv (mean, std,
 n per case, smearing, working point and sigma).  Every text drawn comes from the config's ``texts``.
 
   python scripts/plot_smearing_robustness.py --config experiments/2026-12_smearing-robustness/configs/plots_smearing_D_small_C.yaml
@@ -14,6 +15,7 @@ import argparse
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use('Agg')
 
@@ -75,63 +77,142 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index()
 
 
+def ratio_tick(fmt: str):
+    """Tick formatter of an axis that shows ratio - 1: labels the ratio itself, ``fmt`` with ``{value}``."""
+    return matplotlib.ticker.FuncFormatter(lambda t, _pos: fmt.format(value=1.0 + t))
+
+
+def fit_ratio_axis(
+    ax,
+    lo: float,
+    hi: float,
+    ticks: list[float] | None,
+    min_distance: float = 0.0,
+    margin: float = 0.05,
+) -> None:
+    """y range of a ratio - 1 axis: the data range [lo, hi], reaching at least ``min_distance`` from 0 on each side
+    that has data (both sides if the data are all 0), padded by ``margin`` of its height on the axis' own (e.g.
+    symlog) scale; no side of 1 without data takes space. Ticks at the ratios ``ticks`` (None: the axis' own).
+
+    ``min_distance`` keeps changes far below it from filling the panel, and puts at least one labelled tick
+    (1 ± min_distance, when listed in ``ticks``) next to 1.
+    """
+    if lo >= 0.0 and hi <= 0.0:  # flat: no side has data
+        lo, hi = -min_distance, min_distance
+    if lo < 0.0:
+        lo = min(lo, -min_distance)
+    if hi > 0.0:
+        hi = max(hi, min_distance)
+    transform = ax.yaxis.get_transform()
+    t_lo, t_hi = transform.transform([lo, hi])
+    pad = margin * max(t_hi - t_lo, 1e-9)
+    limits = transform.inverted().transform([t_lo - pad, t_hi + pad])
+    if ticks is not None:
+        ax.set_yticks([t - 1.0 for t in ticks])
+    ax.set_ylim(*limits)
+
+
 def plot_smearing(
     summary: pd.DataFrame,
     smearing: str,
     block: str,
-    wp: float,
     columns: list,
     pc: dict,
     out_path: Path,
 ) -> None:
-    """One figure at one working point: one panel per (metric, kind) of ``columns``, one line per case of ``block``."""
-    texts = pc['texts']
+    """One figure: rows = working points, one panel per (metric, kind) of ``columns``, one line per case of ``block``.
+
+    A ``relative`` panel draws ratio - 1 on ``pc['ratio_scale']`` (e.g. symlog: logarithmic in the distance from 1,
+    either side), its ticks labelled with the ratio. ``pc['x_axis']`` is ``value`` (sigma on ``pc['xscale']``) or
+    ``index`` (the sigmas equally spaced, each tick labelled with its value by ``texts['sigma_tick']``).
+
+    Raises:
+        ValueError: if ``pc['x_axis']`` is neither ``value`` nor ``index``.
+    """
+    texts, wps = pc['texts'], [float(w) for w in pc['working_points']]
     fig, axes = plt.subplots(
-        1, len(columns), figsize=tuple(pc['figsize']), squeeze=False
+        len(wps), len(columns), figsize=tuple(pc['figsize']), squeeze=False, sharex=True
     )
-    sel = summary[(summary.smearing == smearing) & np.isclose(summary.wp, wp)]
+    if pc['x_axis'] not in ('value', 'index'):
+        raise ValueError(f"x_axis must be 'value' or 'index', got {pc['x_axis']!r}")
+    sel = summary[summary.smearing == smearing]
+    sigmas = np.sort(sel.sigma.unique())  # positions shared by every case
+
+    def x_of(sigma: pd.Series) -> np.ndarray:
+        if pc['x_axis'] == 'index':
+            return np.searchsorted(sigmas, sigma.to_numpy())
+        return sigma.to_numpy()
+
     handles = {}
+    ranges = np.full((len(wps), len(columns), 2), [np.inf, -np.inf])
     for case, arm in pc['blocks'][block].items():
-        r = sel[sel.arm == arm].sort_values('sigma')
-        if r.empty:
+        rows = sel[sel.arm == arm]
+        if rows.empty:
             print(f'  {block}/{smearing}: no runs of {arm}')
             continue
         colour = pc['cases'][case]['colour']
-        n = int(r[f'{METRICS[0]}_absolute_count'].max())
+        n = int(rows[f'{METRICS[0]}_absolute_count'].max())
         label = texts['case'][case] + (
             texts['n_runs'].format(n=n) if pc.get('show_n') else ''
         )
-        for ax, (metric, kind) in zip(axes[0], columns):
-            col = f'{metric}_{kind}'
-            mean, std = (
-                r[f'{col}_mean'].to_numpy(),
-                r[f'{col}_std'].fillna(0).to_numpy(),
-            )
-            (line,) = ax.plot(r.sigma, mean, color=colour, marker='o', **pc['line'])
-            ax.fill_between(
-                r.sigma,
-                mean - std,
-                mean + std,
-                color=colour,
-                alpha=pc['band_alpha'],
-                linewidth=0,
-            )
-            handles[case] = (line, label)
-    for ax, (metric, kind) in zip(axes[0], columns):
-        if kind == 'relative':
-            ax.axhline(1.0, **pc['reference_line'])
-        elif metric == 'b_eff':
-            ax.axhline(wp, **pc['reference_line'])
-        ax.set_xscale(pc['xscale']['name'], **pc['xscale'].get('kwargs', {}))
-        if pc.get('xlim'):
-            ax.set_xlim(*pc['xlim'])
-        ax.grid(alpha=0.3)
-        ax.set_title(texts['column'][f'{metric}_{kind}'])
-        ax.set_xlabel(texts['xlabel'].get(smearing, texts['xlabel']['default']))
+        for i, wp in enumerate(wps):
+            r = rows[np.isclose(rows.wp, wp)].sort_values('sigma')
+            for j, (metric, kind) in enumerate(columns):
+                col = f'{metric}_{kind}'
+                mean = r[f'{col}_mean'].to_numpy() - (
+                    1.0 if kind == 'relative' else 0.0
+                )
+                std = r[f'{col}_std'].fillna(0).to_numpy()
+                ax = axes[i, j]
+                x = x_of(r.sigma)
+                (line,) = ax.plot(x, mean, color=colour, marker='o', **pc['line'])
+                ax.fill_between(
+                    x,
+                    mean - std,
+                    mean + std,
+                    color=colour,
+                    alpha=pc['band_alpha'],
+                    linewidth=0,
+                )
+                handles[case] = (line, label)
+                if len(mean):
+                    ranges[i, j] = [
+                        min(ranges[i, j, 0], np.nanmin(mean - std)),
+                        max(ranges[i, j, 1], np.nanmax(mean + std)),
+                    ]
+    for i, wp in enumerate(wps):
+        for j, (metric, kind) in enumerate(columns):
+            ax = axes[i, j]
+            if kind == 'relative':
+                ax.axhline(0.0, **pc['reference_line'])
+                ax.set_yscale(
+                    pc['ratio_scale']['name'], **pc['ratio_scale'].get('kwargs', {})
+                )
+                ax.yaxis.set_major_formatter(ratio_tick(texts['ratio_tick']))
+                if np.isfinite(ranges[i, j]).all():
+                    fit_ratio_axis(
+                        ax, *ranges[i, j], pc['ratio_ticks'], pc['ratio_min_distance']
+                    )
+            elif metric == 'b_eff':
+                ax.axhline(wp, **pc['reference_line'])
+            if pc['x_axis'] == 'index':
+                ax.set_xticks(
+                    range(len(sigmas)),
+                    [texts['sigma_tick'].format(value=s) for s in sigmas],
+                )
+            else:
+                ax.set_xscale(pc['xscale']['name'], **pc['xscale'].get('kwargs', {}))
+                if pc.get('xlim'):
+                    ax.set_xlim(*pc['xlim'])
+            ax.grid(alpha=0.3)
+            if i == 0:
+                ax.set_title(texts['column'][f'{metric}_{kind}'])
+            if j == 0:
+                ax.set_ylabel(texts['row'].format(wp=100 * wp))
+            if i == len(wps) - 1:
+                ax.set_xlabel(texts['xlabel'].get(smearing, texts['xlabel']['default']))
     fig.suptitle(
-        texts['title'].format(
-            smearing=texts['smearing'].get(smearing, smearing), wp=100 * wp
-        )
+        texts['title'].format(smearing=texts['smearing'].get(smearing, smearing))
     )
     fig.legend(
         [h for h, _ in handles.values()],
@@ -171,18 +252,11 @@ def main() -> None:
     smearings = pc.get('smearings') or list(dict.fromkeys(df.smearing))
     n = 0
     for block in pc['blocks']:
-        for wp in (float(w) for w in pc['working_points']):
-            for group, columns in pc['groups'].items():
-                for smearing in smearings:
-                    path = (
-                        out_dir
-                        / block
-                        / f'wp{100 * wp:.0f}'
-                        / group
-                        / f'{smearing}.png'
-                    )
-                    plot_smearing(summary, smearing, block, wp, columns, pc, path)
-                    n += 1
+        for group, columns in pc['groups'].items():
+            for smearing in smearings:
+                path = out_dir / block / group / f'{smearing}.png'
+                plot_smearing(summary, smearing, block, columns, pc, path)
+                n += 1
     print(f'saved {n} figures and summary.csv under {out_dir}')
 
 

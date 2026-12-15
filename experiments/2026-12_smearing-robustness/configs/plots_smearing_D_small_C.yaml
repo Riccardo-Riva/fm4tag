@@ -1,12 +1,13 @@
-# Figures of configs/smearing_D_small_C.yaml (scripts/plot_smearing_robustness.py): <block>/wp<NN>/<group>/<smearing>.png,
-# panels b-efficiency, one background's rejection, and that rejection relative to sigma 0; mean ± std over runs.
+# Figures of configs/smearing_D_small_C.yaml (scripts/plot_smearing_robustness.py): <block>/<group>/<smearing>.png,
+# rows = working points; columns b-efficiency / nominal, one background's rejection, and that rejection / nominal;
+# mean ± std over runs.
 #
 #   sbatch --output=/storage3/DSIP/rriva/research/fm4tag/experiments/2026-12_smearing-robustness/outputs/logs/plot_job_%j.log \
 #     slurm/plot_job.sh scripts/plot_smearing_robustness.py:experiments/2026-12_smearing-robustness/configs/plots_smearing_D_small_C.yaml
 
 smearing_plots:
   per_run_dir: experiments/2026-12_smearing-robustness/outputs/D_small_C/per_run
-  out_dir: experiments/2026-12_smearing-robustness/plots/D_small_C
+  out_dir: experiments/2026-12_smearing-robustness/plots/alternative/D_small_C
   cases:                                   # legend order
     sc: {colour: '#7b4fc9'}
     ft_p0: {colour: '#2a78d6'}
@@ -20,16 +21,21 @@ smearing_plots:
     drop: {sc: sc_d02, ft_p0: ft_p0_d02, ft_p1: ft_p1_d02, ft_p2: ft_p2_d02, fr_p0: fr_p0_d02, fr_p1: fr_p1_d02,
            fr_p2: fr_p2_d02}
   smearings: null                          # null: every smearing in the CSVs, in their order
-  sigma_max: 0.2                           # null: every sigma
+  sigma_max: null                          # null: every sigma
   working_points: [0.70, 0.77, 0.85]
   groups:                                  # one figure per group: its panels [metric, absolute | relative], left to right
-    light: [[b_eff, absolute], [u_rej, absolute], [u_rej, relative]]
-    c: [[b_eff, absolute], [c_rej, absolute], [c_rej, relative]]
-    tau: [[b_eff, absolute], [tau_rej, absolute], [tau_rej, relative]]
+    light: [[b_eff, relative], [u_rej, absolute], [u_rej, relative]]
+    c: [[b_eff, relative], [c_rej, absolute], [c_rej, relative]]
+    tau: [[b_eff, relative], [tau_rej, absolute], [tau_rej, relative]]
+  x_axis: value                           # value: sigma on xscale | index: sigmas equally spaced, ticks labelled
   xscale: {name: symlog, kwargs: {linthresh: 0.01}}   # linear below 0.01, so sigma 0 is on the axis
-  xlim: [0.0, 0.25]
+  xlim: [0.0, 0.6]
+  ratio_scale: {name: symlog, kwargs: {linthresh: 1.0e-3}}   # relative panels draw ratio - 1: log in the distance
+                                                              # from 1 on both sides, linear within linthresh
+  ratio_ticks: [0.5, 0.9, 0.99, 0.999, 1, 1.001, 1.01, 1.1, 1.5]   # ratios labelled
+  ratio_min_distance: 1.0e-3                # a ratio panel reaches at least 1 ± this on each side with data
   show_n: true
-  figsize: [15.0, 4.2]
+  figsize: [15.0, 10.0]
   dpi: 130
   line: {linewidth: 1.4, markersize: 3}
   band_alpha: 0.15
@@ -46,9 +52,12 @@ smearing_plots:
       fr_p2: 'Frozen from P2'
     n_runs: '  (n = {n})'
     block: {nodrop: 'No dropout', drop: 'Dropout 0.2'}
-    title: '{smearing}, WP {wp:.0f}%'      # {smearing}: the name below; {wp}: in percent
+    title: '{smearing}'                    # the name below
+    row: 'WP {wp:.0f}%'
+    ratio_tick: '{value:g}'                # tick of a relative panel: the ratio
     column:
       b_eff_absolute: 'b-jet efficiency'
+      b_eff_relative: 'b-jet efficiency / nominal'
       u_rej_absolute: 'Light-jet rejection'
       u_rej_relative: 'Light-jet rejection / nominal'
       c_rej_absolute: 'c-jet rejection'

@@ -604,9 +604,21 @@ figure for smaller_RC next to small_RC's.
   `experiments/2026-12_smearing-robustness/configs/plots_smearing_D_small_C.yaml` (texts drafted by Claude, for the
   owner to change). Per smearing and block (no dropout / dropout): rows WP 70 / 77 / 85, columns b-efficiency and
   light / c / τ rejection absolute and relative to σ = 0 (each run over its own nominal, then mean ± std); inf
-  rejections become NaN; `summary.csv`. Owner, same day: σ ≤ 0.2 only (`sigma_max`), and one figure per block,
-  WP and background, `<block>/wp<NN>/<light|c|tau>/<smearing>.png`, panels b-efficiency | rejection | rejection /
-  nominal (252 figures). Rendered on the first 12 runs (one seed per cell; no fr_p2, fr_p2_d02).
+  rejections become NaN; `summary.csv`. Owner, same day: σ ≤ 0.2 only (`sigma_max`; later restored to every σ), and one figure per block,
+  WP and background (252 figures); then (owner) back to one figure per block and background,
+  `<block>/<light|c|tau>/<smearing>.png`, 3 × 3: rows WP 70 / 77 / 85, columns b-efficiency / nominal | rejection |
+  rejection / nominal (84 figures). The two ratio columns: ratio − 1 on symlog (linear within 1e-3), i.e. logarithmic
+  in the distance from 1 on both sides (b-efficiency moves up for some smearings, down for others); y range fitted to
+  the data, ticks at ratios from the config. Each ratio panel reaches at least 1 ± 1e-3 on the side(s) with data
+  (`ratio_min_distance`): with jet η the changes are < 1e-3, the axis had no tick but 1 and zoomed into noise.
+  Owner: keep these, and also the same figures with a linear y axis: `plots/D_small_C_linear/{nodrop,drop}/`
+  (`configs/plots_smearing_D_small_{C,RC}_linear.yaml`, `ratio_scale: linear`, matplotlib's own ticks). Rendered on the first 12 runs (one seed per cell; no fr_p2, fr_p2_d02).
+  Owner: a third type, the σ points equally spaced on the x axis, each tick labelled with its value (`x_axis: index`,
+  `texts.sigma_tick`; the others `x_axis: value`), for both y styles: `plots/D_small_C_even/`,
+  `plots/D_small_C_linear_even/` (`configs/plots_smearing_D_small_{C,RC}{,_linear}_even.yaml`); rendered on 19 runs.
+  Owner: linear_even is the main format; the other three moved to `plots/alternative/` (configs' `out_dir` with
+  them). Plus the main format without the frozen cells (sc, ft_p0–2 only): `plots/D_small_C_linear_even_no_frozen/`
+  (`configs/plots_smearing_D_small_{C,RC}_linear_even_no_frozen.yaml`). Main and no-frozen rendered on 22 runs.
 
 **Numbers** (preliminary, ONE seed per cell, share 0/7 at git 66256fd, WP 77, σ = 0.5).
 - Jet pT smeared (log-normal): light rejection / nominal 0.45–0.71 for most cells; ft_p2 exactly 1.0000 (b-eff, light,
