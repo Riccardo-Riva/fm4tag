@@ -15,6 +15,8 @@ test sample, read at the cuts fixed on the nominal sample.
 small_C downstream, stage `D_small_C_20261204_112700` of `2026-12_downstream-saint-small`: 14 cells (sc, ft_p0/1/2,
 fr_p0/1/2, each without and with dropout 0.2) × 6 seeds, each run at its best validation-CE epoch. The alr3 cells
 (aggregator lr 1e-3) later (owner, 2026-12-14).
+small_RC (the owner's main model, 2026-12-15): stage `D_small_RC_20261202_120200`, the same 14 cells × 6 seeds;
+prepared, to be submitted when the small_C shares end.
 
 ## Method
 - **Fixed cuts.** For each run, the cut on D_b (f_c 0.2, f_τ 0.05) that gives 70 / 77 / 85 % b-efficiency on the nominal
@@ -34,10 +36,14 @@ fr_p0/1/2, each without and with dropout 0.2) × 6 seeds, each run at its best v
 ## Stages and configs
 | What | Config / job |
 |---|---|
-| smeared rejections of the 84 runs | `configs/smearing_D_small_C.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7; done` (1 GPU each; a resubmitted share skips its finished runs) |
+| small_C: smeared rejections of the 84 runs | `configs/smearing_D_small_C.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7; done` (1 GPU each; a resubmitted share skips its finished runs) |
+| small_RC: the same for its 84 runs | `configs/smearing_D_small_RC.yaml`, `for i in $(seq 0 6); do sbatch slurm/smearing_job.sh $i/7 experiments/2026-12_smearing-robustness/configs/smearing_D_small_RC.yaml; done` (prepared) |
+| figures | `configs/plots_smearing_D_small_{C,RC}.yaml` with `scripts/plot_smearing_robustness.py` |
 
 ## Results
-Pending.
+Pending (6 of 7 shares). Figures: `plots/D_small_C/{nodrop,drop}/wp{70,77,85}/{light,c,tau}/<smearing>.png` (b-efficiency, rejection,
+rejection / nominal) and `plots/D_small_C/summary.csv`,
+by `scripts/plot_smearing_robustness.py` with `configs/plots_smearing_D_small_C.yaml`.
 
 ## Folder layout
 | Folder | Content | In git |

@@ -594,3 +594,39 @@ figure for smaller_RC next to small_RC's.
 - Light rejection can be inf at a fixed cut on few jets: the plots must handle it.
 
 **Next.** First run's time per share (jets/s) and its outputs → step 3, the plot script.
+
+## 2026-12-15 — smearing robustness: speed, plot script (step 3), first look at one seed per cell
+
+**Done.**
+- Speed (job 8873831, share 0/7, A40): 1055 s per run (1.86 M jets × 99 variants, 175 k jets/s), within 2 s for every
+  cell; 3.5 h per share of 12 runs. At 09:00 only share 0 had started (05:41); 8873832–37 pending.
+- Step 3: `scripts/plot_smearing_robustness.py` + `tests/test_plot_smearing_robustness.py` (6 tests) + config
+  `experiments/2026-12_smearing-robustness/configs/plots_smearing_D_small_C.yaml` (texts drafted by Claude, for the
+  owner to change). Per smearing and block (no dropout / dropout): rows WP 70 / 77 / 85, columns b-efficiency and
+  light / c / τ rejection absolute and relative to σ = 0 (each run over its own nominal, then mean ± std); inf
+  rejections become NaN; `summary.csv`. Owner, same day: σ ≤ 0.2 only (`sigma_max`), and one figure per block,
+  WP and background, `<block>/wp<NN>/<light|c|tau>/<smearing>.png`, panels b-efficiency | rejection | rejection /
+  nominal (252 figures). Rendered on the first 12 runs (one seed per cell; no fr_p2, fr_p2_d02).
+
+**Numbers** (preliminary, ONE seed per cell, share 0/7 at git 66256fd, WP 77, σ = 0.5).
+- Jet pT smeared (log-normal): light rejection / nominal 0.45–0.71 for most cells; ft_p2 exactly 1.0000 (b-eff, light,
+  c unchanged), also for η: ft_p2 does not use the jet features at all, as its collapsed jet-feature embedding
+  (P2 erank 1–2.7) suggests. fr_p0_d02 and fr_p1_d02 also ~1.00 for pT. η: 0.98–1.00 for every cell.
+- d0 significance smeared alone: from scratch loses the most (light rejection / nominal lowest, b-eff rises most);
+  d0 with its significance: all cells fall together (light rejection ~0.3 of nominal at σ = 0.05).
+
+**Open questions.**
+- Insensitivity can mean the model ignores the feature (ft_p2 and the jet features): read robustness together with
+  the nominal rejection.
+- The additive σ is in units of the feature's train std; for d0 that std (0.55 mm) is set by the displaced-track
+  tails, so σ = 0.05 is already large for prompt tracks. A per-feature σ scale may be needed.
+
+**Decisions (owner).**
+- small_RC is the main model of the project (small_C was chosen for this study on 12-14; the owner restated the
+  focus on 12-15). The small_C shares run to the end; small_RC prepared meanwhile: `configs/smearing_D_small_RC.yaml`
+  (stage `D_small_RC_20261202_120200`, 84 runs found in 14 arms, all 14 smearings resolved, batch a multiple of the
+  512-jet chunk) and `configs/plots_smearing_D_small_RC.yaml`; CPU smoke test of small_RC (row attention) job
+  8884488. Not submitted.
+
+**Next.** small_RC smoke result → submit small_RC as 7 one-GPU shares when the small_C shares end (owner's go) →
+figures with 6 seeds per cell; owner reviews the texts and the layout.
